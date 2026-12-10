@@ -1,8 +1,12 @@
-import type { Json } from "@nexttodo/plugin";
 import "./style.css";
 
-/** A habit, met in a week done `times` times in it. */
-type Habit = { id: string; name: string; times: number };
+/** A habit, met in a week done `times` times in it; in the order `added`, in milliseconds. */
+type Habit = { id: string; name: string; times: number; added: number };
+
+// Each habit and each check-in is a key of its own: the same key written on two devices keeps what reached
+// the server last, so a list or a count in one key would lose one device's change to the other's.
+const habitKey = (id: string) => `habit:${id}`;
+const checkKey = (id: string, date: string) => `done:${id}:${date}`;
 
 const TEXT = {
   zh: {
@@ -11,6 +15,7 @@ const TEXT = {
     add: "添加",
     name: "新的习惯，比如“跑步”",
     times: (n: number) => `每周 ${n} 次`,
+    timesOf: (name: string) => (name ? `“${name}”每周几次` : "每周几次"),
     streak: (n: number) => `连续 ${n} 周达标`,
     empty: "还没有习惯",
     emptySub: "在下面添加一个，定下每周做几次",
@@ -24,6 +29,7 @@ const TEXT = {
     add: "Add",
     name: "A new habit, such as “Run”",
     times: (n: number) => (n === 1 ? "Once a week" : `${n} times a week`),
+    timesOf: (name: string) => (name ? `How many times a week for “${name}”` : "How many times a week"),
     streak: (n: number) => (n === 1 ? "Met 1 week in a row" : `Met ${n} weeks in a row`),
     empty: "No habits yet",
     emptySub: "Add one below, with how many times a week",
@@ -44,12 +50,8 @@ const submit = $("#submit");
 
 let habits: Habit[] = [];
 /** The days each habit was done on, `YYYY-MM-DD`, by its id. */
-let checks: Record<string, string[]> = {};
+let checks = new Map<string, Set<string>>();
 let editing = false;
-
-const habitsOf = (value: Json | undefined) => (Array.isArray(value) ? (value as Habit[]) : []);
-const checksOf = (value: Json | undefined) =>
-  value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, string[]>) : {};
 
 /** `date` plus `days`, at noon so that a change of clocks doesn't move it to another day. */
 const plus = (date: Date, days: number) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + days, 12);
@@ -70,9 +72,28 @@ function streak(habit: Habit, done: Set<string>) {
 }
 
 async function load() {
-  habits = habitsOf(await nt.storage.get("habits"));
-  checks = checksOf(await nt.storage.get("checks"));
+  const keys = await nt.storage.keys();
+  const kept = await Promise.all(
+    keys.filter((k) => k.startsWith("habit:")).map(async (k) => {
+      const value = (await nt.storage.get(k)) as Omit<Habit, "id"> | undefined;
+      return value && { ...value, id: k.slice("habit:".length) };
+    }),
+  );
+  habits = kept.filter((h) => h !== undefined).sort((a, b) => a.added - b.added);
+  checks = new Map();
+  for (const k of keys.filter((k) => k.startsWith("done:"))) {
+    const [, id, date] = k.split(":");
+    checks.set(id, (checks.get(id) ?? new Set()).add(date));
+  }
   await draw();
+}
+
+/** Draws again at midnight: today and the week move on with no data changing. */
+let midnight = 0;
+function drawAtMidnight() {
+  const now = new Date();
+  clearTimeout(midnight);
+  midnight = setTimeout(() => void draw(), new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime() - now.getTime());
 }
 
 async function draw() {
@@ -87,7 +108,9 @@ async function draw() {
   nameInput.placeholder = t.name;
   const chosen = Number(timesSelect.value || 3);
   timesSelect.replaceChildren(...[1, 2, 3, 4, 5, 6, 7].map((n) => new Option(t.times(n), String(n), n === 3, n === chosen)));
+  timesSelect.setAttribute("aria-label", t.timesOf(""));
   submit.textContent = t.add;
+  drawAtMidnight();
 
   if (!habits.length) {
     const empty = document.createElement("nt-empty");
@@ -98,16 +121,20 @@ async function draw() {
     empty.append(t.empty, sub);
     return list.replaceChildren(empty);
   }
+  // Drawn anew, the control in focus is found again by its key, for the keyboard to stay where it was.
+  const focused = document.activeElement instanceof HTMLElement ? document.activeElement.dataset.key : undefined;
   list.replaceChildren(
     ...habits.map((habit) => {
-      const done = new Set(checks[habit.id] ?? []);
+      const done = checks.get(habit.id) ?? new Set<string>();
       const row = document.createElement("nt-row");
       row.append(habit.name);
       if (editing) {
         const times = document.createElement("select");
         times.slot = "sub";
+        times.dataset.key = `times:${habit.id}`;
+        times.setAttribute("aria-label", t.timesOf(habit.name));
         times.append(...[1, 2, 3, 4, 5, 6, 7].map((n) => new Option(t.times(n), String(n), false, n === habit.times)));
-        times.addEventListener("change", () => void change(habit.id, { times: Number(times.value) }));
+        times.addEventListener("change", () => void changeTimes(habit, Number(times.value)));
         const remove = document.createElement("nt-button");
         remove.slot = "end";
         remove.setAttribute("variant", "danger");
@@ -129,6 +156,7 @@ async function draw() {
           const date = week[i];
           const button = document.createElement("button");
           button.textContent = name;
+          button.dataset.key = checkKey(habit.id, date);
           button.setAttribute("aria-label", said[i]);
           button.classList.toggle("on", done.has(date));
           button.classList.toggle("today", date === today);
@@ -151,43 +179,33 @@ async function draw() {
       return row;
     }),
   );
+  if (focused) list.querySelector<HTMLElement>(`[data-key="${CSS.escape(focused)}"]`)?.focus();
 }
 
-/** Checks habit `id` in on `date`, or takes the check-in back. */
+/** Checks habit `id` in on `date`, or takes the check-in back; drawn again as `data` tells of it. */
 async function toggle(id: string, date: string) {
-  checks = checksOf(await nt.storage.get("checks"));
-  const done = new Set(checks[id] ?? []);
-  if (!done.delete(date)) done.add(date);
-  checks[id] = [...done].sort();
-  await nt.storage.set("checks", checks);
-  await draw();
+  if (checks.get(id)?.has(date)) await nt.storage.remove(checkKey(id, date));
+  else await nt.storage.set(checkKey(id, date), true);
 }
 
-async function change(id: string, to: Partial<Habit>) {
-  habits = habitsOf(await nt.storage.get("habits")).map((h) => (h.id === id ? { ...h, ...to } : h));
-  await nt.storage.set("habits", habits);
-  await draw();
+async function changeTimes({ id, name, added }: Habit, times: number) {
+  await nt.storage.set(habitKey(id), { name, times, added });
 }
 
 async function removeHabit(habit: Habit) {
   if (!(await nt.ui.confirm(say().removeAsk(habit.name)))) return;
-  habits = habitsOf(await nt.storage.get("habits")).filter((h) => h.id !== habit.id);
-  checks = checksOf(await nt.storage.get("checks"));
-  delete checks[habit.id];
-  await nt.storage.set("habits", habits);
-  await nt.storage.set("checks", checks);
-  if (!habits.length) editing = false;
-  await draw();
+  if (habits.length === 1) editing = false;
+  // Its check-ins stay, a few bytes each, shown nowhere: taking each off would be a write, and a plugin may
+  // make only 60 a minute.
+  await nt.storage.remove(habitKey(habit.id));
 }
 
 /** Adds the habit written; plugins' pages can't submit forms, so on a click or Enter. */
 async function add() {
   const name = nameInput.value.trim();
   if (!name) return nameInput.focus();
-  habits = [...habitsOf(await nt.storage.get("habits")), { id: crypto.randomUUID(), name, times: Number(timesSelect.value) }];
-  await nt.storage.set("habits", habits);
+  await nt.storage.set(habitKey(crypto.randomUUID().slice(0, 8)), { name, times: Number(timesSelect.value), added: Date.now() });
   nameInput.value = "";
-  await draw();
 }
 
 submit.addEventListener("click", () => void add());
