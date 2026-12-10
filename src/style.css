@@ -1,0 +1,64 @@
+main {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: var(--nt-space);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 40px;
+  color: var(--nt-text-variant);
+  font-size: 14px;
+}
+
+.days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.days button {
+  min-height: 44px;
+  padding: 0;
+  border-radius: var(--nt-radius-small);
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--nt-text-variant);
+  background: var(--nt-surface-container);
+}
+
+.days button.on {
+  color: var(--nt-on-primary);
+  background: var(--nt-primary);
+}
+
+.days button.today {
+  outline: 2px solid var(--nt-primary);
+  outline-offset: -2px;
+}
+
+.streak {
+  margin-top: 6px;
+}
+
+#habits select {
+  margin-top: 8px;
+}
+
+#add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+#name {
+  flex: 1 1 12em;
+  min-width: 0;
+}
