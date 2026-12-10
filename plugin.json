@@ -7,5 +7,6 @@
   "categories": ["habit"],
   "icon": "icon.svg",
   "screens": ["phone", "computer"],
-  "pages": [{ "id": "week", "title": { "zh": "习惯打卡", "en": "Habits" }, "icon": "icon.svg", "file": "index.html" }]
+  "pages": [{ "id": "week", "title": { "zh": "习惯打卡", "en": "Habits" }, "icon": "icon.svg", "file": "index.html" }],
+  "panels": [{ "id": "today", "at": "next", "file": "panel.html" }]
 }

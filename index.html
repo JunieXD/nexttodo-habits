@@ -5,7 +5,12 @@
   </head>
   <body>
     <main>
-      <div class="head"><span id="week"></span><nt-button id="edit" variant="text"></nt-button></div>
+      <div class="head">
+        <nt-button id="earlier" variant="text"><nt-icon name="chevron-left"></nt-icon></nt-button>
+        <span id="week"></span>
+        <nt-button id="later" variant="text"><nt-icon name="chevron-right"></nt-icon></nt-button>
+        <nt-button id="edit" variant="text"></nt-button>
+      </div>
       <div id="habits"></div>
       <div id="add">
         <input id="name" maxlength="40" enterkeyhint="done" />

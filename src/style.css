@@ -10,10 +10,14 @@ main {
 .head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   min-height: 40px;
   color: var(--nt-text-variant);
   font-size: 14px;
+}
+
+#week {
+  flex: 1;
+  text-align: center;
 }
 
 .days {
