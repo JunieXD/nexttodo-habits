@@ -51,18 +51,24 @@ main {
   margin-top: 6px;
 }
 
-#habits select {
+#habits nt-select {
   margin-top: 8px;
 }
 
+/* The name across, under it how often on the left and the button on the right. */
 #add {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
   gap: 8px;
   margin-top: 8px;
 }
 
 #name {
-  flex: 1 1 12em;
+  grid-column: 1 / -1;
   min-width: 0;
+}
+
+#times {
+  justify-self: start;
 }

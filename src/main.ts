@@ -8,7 +8,7 @@ const later = $("#later");
 const editButton = $("#edit");
 const list = $("#habits");
 const nameInput = $<HTMLInputElement>("#name");
-const timesSelect = $<HTMLSelectElement>("#times");
+const timesSelect = $<HTMLElement & { value: string }>("#times");
 const submit = $("#submit");
 
 /** How many weeks before this one the week shown is: an earlier one, to make up check-ins in. */
@@ -34,8 +34,7 @@ async function draw() {
   editButton.textContent = editing ? t.done : t.edit;
   editButton.hidden = habits.length === 0;
   nameInput.placeholder = t.name;
-  const chosen = Number(timesSelect.value || 3);
-  timesSelect.replaceChildren(...[1, 2, 3, 4, 5, 6, 7].map((n) => new Option(t.times(n), String(n), n === 3, n === chosen)));
+  timesSelect.replaceChildren(...[1, 2, 3, 4, 5, 6, 7].map((n) => new Option(t.times(n), String(n))));
   timesSelect.setAttribute("aria-label", t.timesOf(""));
   submit.textContent = t.add;
   drawAtMidnight(draw);
@@ -57,11 +56,12 @@ async function draw() {
       const row = document.createElement("nt-row");
       row.append(habit.name);
       if (editing) {
-        const times = document.createElement("select");
+        const times = document.createElement("nt-select") as HTMLElement & { value: string };
         times.slot = "sub";
         times.dataset.key = `times:${habit.id}`;
         times.setAttribute("aria-label", t.timesOf(habit.name));
-        times.append(...[1, 2, 3, 4, 5, 6, 7].map((n) => new Option(t.times(n), String(n), false, n === habit.times)));
+        times.setAttribute("value", String(habit.times));
+        times.append(...[1, 2, 3, 4, 5, 6, 7].map((n) => new Option(t.times(n), String(n))));
         times.addEventListener("change", () => void changeTimes(habit, Number(times.value)));
         const remove = document.createElement("nt-button");
         remove.slot = "end";
