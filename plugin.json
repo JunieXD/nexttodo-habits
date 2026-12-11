@@ -1,6 +1,6 @@
 {
   "name": { "zh": "习惯打卡", "en": "Habits" },
-  "description": { "zh": "给习惯定下每周做几次，每天打卡，看这周做到了没有", "en": "Set how many times a week to do each habit, check in daily, and see whether this week is on track" },
+  "description": { "zh": "为习惯设定每周次数，每日打卡，查看本周的完成情况", "en": "Set a weekly target for each habit, check in daily, and see how this week is going" },
   "author": { "name": "NextTodo" },
   "version": "1.0.0",
   "api": "1.0",
