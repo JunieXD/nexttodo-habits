@@ -1,5 +1,5 @@
 import "./style.css";
-import { type Habit, day, doneOn, drawAtMidnight, habitKey, inWeek, monday, plus, read, say, state, streak, tidy, toggle, week } from "./habits";
+import { type Habit, addHabit, day, drawAtMidnight, inWeek, monday, named, plus, read, removeHabit, say, setTimes, state, streak, title, toggle, week } from "./habits";
 
 const $ = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 const weekLabel = $("#week");
@@ -52,7 +52,7 @@ async function draw() {
   const focused = document.activeElement instanceof HTMLElement ? document.activeElement.dataset.key : undefined;
   list.replaceChildren(
     ...habits.map((habit) => {
-      const done = doneOn(habit);
+      const done = habit.days;
       const row = document.createElement("nt-row");
       row.append(habit.name);
       if (editing) {
@@ -62,12 +62,12 @@ async function draw() {
         times.setAttribute("aria-label", t.timesOf(habit.name));
         times.setAttribute("value", String(habit.times));
         times.append(...[1, 2, 3, 4, 5, 6, 7].map((n) => new Option(t.times(n), String(n))));
-        times.addEventListener("change", () => void changeTimes(habit, Number(times.value)));
+        times.addEventListener("change", () => void setTimes(habit, Number(times.value)));
         const remove = document.createElement("nt-button");
         remove.slot = "end";
         remove.setAttribute("variant", "danger");
         remove.textContent = t.remove;
-        remove.addEventListener("click", () => void removeHabit(habit));
+        remove.addEventListener("click", () => void askRemove(habit));
         row.append(times, remove);
         return row;
       }
@@ -90,7 +90,7 @@ async function draw() {
           button.classList.toggle("today", date === today);
           button.disabled = date > today;
           button.setAttribute("aria-pressed", String(done.has(date)));
-          button.addEventListener("click", () => void toggle(habit.id, date));
+          button.addEventListener("click", () => void toggle(habit, date));
           return button;
         }),
       );
@@ -110,23 +110,18 @@ async function draw() {
   if (focused) list.querySelector<HTMLElement>(`[data-key="${CSS.escape(focused)}"]`)?.focus();
 }
 
-async function changeTimes({ id, name, added }: Habit, times: number) {
-  await nt.storage.set(habitKey(id), { name, times, added });
-}
-
-async function removeHabit(habit: Habit) {
+async function askRemove(habit: Habit) {
   if (!(await nt.ui.confirm(say().removeAsk(habit.name)))) return;
   if (state.habits.length === 1) editing = false;
-  await nt.storage.remove(habitKey(habit.id));
-  await read();
-  await tidy(20);
+  await removeHabit(habit);
 }
 
 /** Adds the habit written; plugins' pages can't submit forms, so on a click or Enter. */
 async function add() {
-  const name = nameInput.value.trim();
+  const name = title(nameInput.value);
   if (!name) return nameInput.focus();
-  await nt.storage.set(habitKey(crypto.randomUUID().slice(0, 8)), { name, times: Number(timesSelect.value), added: Date.now() });
+  if (named(name).length) return nt.ui.toast(say().exists(name));
+  await addHabit(name, Number(timesSelect.value));
   nameInput.value = "";
 }
 
@@ -149,5 +144,4 @@ editButton.addEventListener("click", () => {
 
 nt.on("data", () => void load());
 nt.on("context", () => void draw());
-// Check-ins of habits deleted on a device that couldn't take them all off then.
-void load().then(() => tidy(10));
+void load();

@@ -1,12 +1,17 @@
-import type { NtError } from "@nexttodo/plugin";
+import type { Completion, Due, PluginOp, Task } from "@nexttodo/plugin";
 
-/** A habit, met in a week done `times` times in it; in the order `added`, in milliseconds. */
-export type Habit = { id: string; name: string; times: number; added: number };
+/** A habit is a task in the plugin's hidden folder, repeating every day and done on each day checked in on; met in
+ * a week done `times` times in it. */
+export type Habit = { id: string; name: string; times: number; from?: string; records: Completion[]; days: Set<string> };
 
-// Each habit and each check-in is a key of its own: the same key written on two devices keeps what reached
-// the server last, so a list or a count in one key would lose one device's change to the other's.
-export const habitKey = (id: string) => `habit:${id}`;
-const checkKey = (id: string, date: string) => `done:${id}:${date}`;
+/** What a habit's task keeps in its description, the plugin's own in a hidden folder: made, changed, synced, undone
+ * and imported along with it, and kept as it is when the plugin is rolled back. `from` is the habit of version 1 it
+ * was moved from. */
+type About = { times: number; from?: string };
+const about = (t: Task) => JSON.parse(t.description) as About;
+
+const DAILY: NonNullable<Due["repeat"]> = { every: 1, unit: "day", from: "due" };
+
 
 const TEXT = {
   zh: {
@@ -25,6 +30,12 @@ const TEXT = {
     earlier: "上一周",
     later: "下一周",
     today: "今天打卡",
+    noHabit: (name: string) => `没有习惯“${name}”，habits 动作列出所有习惯`,
+    afterToday: (date: string, today: string) => `${date} 晚于今天（${today}）`,
+    exists: (name: string) => `已有习惯“${name}”`,
+    twice: (name: string) => `有不止一个习惯叫“${name}”，请用 habits 动作列出的 ID`,
+    moving: "正在搬入旧版的习惯，请稍后再试",
+    untitled: "未命名习惯",
   },
   en: {
     edit: "Edit",
@@ -42,6 +53,12 @@ const TEXT = {
     earlier: "Previous week",
     later: "Next week",
     today: "Check in today",
+    noHabit: (name: string) => `No habit “${name}”; the habits action lists them`,
+    afterToday: (date: string, today: string) => `${date} is after today, ${today}`,
+    exists: (name: string) => `There is a habit “${name}” already`,
+    twice: (name: string) => `More than one habit is called “${name}”; give its ID from the habits action`,
+    moving: "Moving the habits of the old version in; try again in a moment",
+    untitled: "Untitled habit",
   },
 };
 export const say = () => TEXT[nt.context.language];
@@ -56,57 +73,122 @@ export const monday = (date: Date) => plus(date, -((date.getDay() + 6) % 7));
 export const week = (start: Date) => Array.from({ length: 7 }, (_, i) => day(plus(start, i)));
 
 export const state = {
+  /** Where new habits go. */
+  folder: undefined as string | undefined,
+  /** In the order they were added. */
   habits: [] as Habit[],
-  /** The days each habit was done on, `YYYY-MM-DD`, by its id. */
-  checks: new Map<string, Set<string>>(),
 };
 
-export const doneOn = (habit: Habit) => state.checks.get(habit.id) ?? new Set<string>();
-
-/** How many of `done` are in the week starting `start`. */
-export const inWeek = (done: Set<string>, start: Date) => week(start).filter((d) => done.has(d)).length;
+/** How many of `days` are in the week starting `start`. */
+export const inWeek = (days: Set<string>, start: Date) => week(start).filter((d) => days.has(d)).length;
 
 /** The weeks in a row up to this one the habit was met, this one counted once it is. */
 export function streak(habit: Habit) {
-  const done = doneOn(habit);
   let start = monday(new Date());
-  let n = inWeek(done, start) >= habit.times ? 1 : 0;
-  for (start = plus(start, -7); inWeek(done, start) >= habit.times; start = plus(start, -7)) n++;
+  let n = inWeek(habit.days, start) >= habit.times ? 1 : 0;
+  for (start = plus(start, -7); inWeek(habit.days, start) >= habit.times; start = plus(start, -7)) n++;
   return n;
 }
 
 export async function read() {
+  const { folders, tasks, completions } = await nt.data();
+  // One, unless an import brought in another.
+  const mine = folders.filter((f) => f.plugin?.id === nt.context.plugin).map((f) => f.id);
+  state.folder = mine[0];
+  state.habits = tasks
+    .filter((t) => t.folder_id && mine.includes(t.folder_id))
+    // Made at the same time (moved from version 1 at once, or synced through a drive together): in the order the
+    // server numbered them, those not numbered yet after, in the order of one change.
+    .sort((a, b) => a.created_at - b.created_at || (a.number || Infinity) - (b.number || Infinity) || (a.sort_key < b.sort_key ? -1 : 1))
+    .map((t) => {
+      const records = completions.filter((c) => c.task_id === t.id);
+      const days = new Set(records.filter((c) => !c.deleted).map((c) => c.done));
+      return { id: t.id, name: t.title, ...about(t), records, days };
+    });
+}
+
+/** A name as NextTodo takes a title: no control characters, a tab a space, no blanks around. */
+export const title = (name: string) => name.replace(/[^\P{Cc}\n\r\t]/gu, "").replace(/\t/g, " ").trim();
+
+export const named = (name: string) => state.habits.filter((h) => h.name === name);
+
+/** Checks `habit` in on `date`: a time done on that day, due that day for the record to tell of it. */
+const checkIn = (habit: string, date: string): PluginOp => ({ op: "task.update", id: habit, due: { date, repeat: DAILY }, done: true, today: date });
+
+/** What checks `habit` in on `date`, bringing back a check-in taken back rather than adding one. */
+export function checkInOps(habit: Habit, date: string): PluginOp[] {
+  if (habit.days.has(date)) return [];
+  const taken = habit.records.find((c) => c.deleted && c.done === date);
+  return [taken ? { op: "completion.restore", task_id: habit.id, due: taken.due, again: taken.again } : checkIn(habit.id, date)];
+}
+
+/** What takes back `habit`'s check-ins on `date`: two devices offline may each have made one. */
+export const uncheckOps = (habit: Habit, date: string): PluginOp[] =>
+  habit.records
+    .filter((c) => !c.deleted && c.done === date)
+    .map((c) => ({ op: "completion.delete", task_id: habit.id, due: c.due, again: c.again }));
+
+export const toggle = (habit: Habit, date: string) => nt.apply(habit.days.has(date) ? uncheckOps(habit, date) : checkInOps(habit, date));
+
+const folderOps = (): { folder: string; ops: PluginOp[] } => {
+  if (state.folder) return { folder: state.folder, ops: [] };
+  const folder = nt.id();
+  return { folder, ops: [{ op: "folder.create", id: folder, name: "habits", access: "hidden" }] };
+};
+
+const create = (id: string, folder: string, name: string, about: About): PluginOp => ({
+  op: "task.create",
+  id,
+  folder_id: folder,
+  title: name,
+  description: JSON.stringify(about),
+  due: { date: day(new Date()), repeat: DAILY },
+});
+
+/** Adds a habit, making the plugin's folder the first time; gives its ID. */
+export async function addHabit(name: string, times: number) {
+  const id = nt.id();
+  const { folder, ops } = folderOps();
+  await nt.apply([...ops, create(id, folder, name, { times })]);
+  return id;
+}
+
+export const setTimes = ({ id, times, from }: Habit, to: number) =>
+  times === to ? Promise.resolve() : nt.apply([{ op: "task.update", id, description: JSON.stringify({ times: to, from }) }]);
+
+export async function removeHabit(habit: Habit) {
+  // Not to be moved again from version 1.
+  if (habit.from) await nt.storage.remove(`habit:${habit.from}`);
+  await nt.apply([{ op: "task.delete", id: habit.id }]);
+}
+
+/** Version 1 kept a habit in `nt.storage` under `habit:<id>` and each check-in under `done:<id>:<date>`. */
+type Old = { name: string; times: number; added: number };
+
+/** Moves version 1's habits and check-ins not moved yet, as NextTodo opens. Their keys stay: a check-in made offline
+ * in version 1 can still arrive, and rolling the plugin back brings back the keys there were, with what is added in
+ * version 1 then. Only what is added moves: a habit moved already keeps what version 2 has, and a day with a record,
+ * taken back or not, was moved. */
+export async function setUp() {
+  await read();
   const keys = await nt.storage.keys();
-  const kept = await Promise.all(
-    keys.filter((k) => k.startsWith("habit:")).map(async (k) => {
-      const value = (await nt.storage.get(k)) as Omit<Habit, "id"> | undefined;
-      return value && { ...value, id: k.slice("habit:".length) };
-    }),
+  const olds = await Promise.all(
+    keys.filter((k) => k.startsWith("habit:")).map(async (k) => ({ key: k.slice("habit:".length), ...((await nt.storage.get(k)) as Old) })),
   );
-  state.habits = kept.filter((h) => h !== undefined).sort((a, b) => a.added - b.added);
-  state.checks = new Map();
-  for (const k of keys.filter((k) => k.startsWith("done:"))) {
-    const [, id, date] = k.split(":");
-    state.checks.set(id, (state.checks.get(id) ?? new Set()).add(date));
+  const { folder, ops } = folderOps();
+  const moves: PluginOp[] = [];
+  for (const old of olds.sort((a, b) => a.added - b.added)) {
+    const moved = state.habits.find((h) => h.from === old.key);
+    const id = moved?.id ?? nt.id();
+    // Version 1 took a name of control characters alone, as some chat apps copy emoji.
+    if (!moved) moves.push(create(id, folder, title(old.name) || say().untitled, { times: old.times, from: old.key }));
+    const dates = keys.filter((k) => k.startsWith(`done:${old.key}:`)).map((k) => k.split(":")[2]);
+    moves.push(...dates.filter((d) => !moved?.records.some((c) => c.done === d)).sort().map((d) => checkIn(id, d)));
   }
-}
-
-/** Checks habit `id` in on `date`, or takes the check-in back; drawn again as `data` tells of it. */
-export async function toggle(id: string, date: string) {
-  if (state.checks.get(id)?.has(date)) await nt.storage.remove(checkKey(id, date));
-  else await nt.storage.set(checkKey(id, date), true);
-}
-
-/** Takes off up to `most` check-ins of habits deleted, each a write of its own: a plugin makes 60 a minute at
- * most, and check-ins want some of them. What is left goes the next time, as does all once they run out. */
-export async function tidy(most: number) {
-  const kept = new Set(state.habits.map((h) => h.id));
-  const gone = [...state.checks].filter(([id]) => !kept.has(id)).flatMap(([id, dates]) => [...dates].map((d) => checkKey(id, d)));
-  try {
-    for (const key of gone.slice(0, most)) await nt.storage.remove(key);
-  } catch (e) {
-    if ((e as NtError).code !== "too_fast") throw e;
-  }
+  if (!moves.length) return;
+  // Two devices making the folder at once: the second to reach the server has its change refused.
+  const all = [...ops, ...moves];
+  for (let i = 0; i < all.length; i += 1000) await nt.apply(all.slice(i, i + 1000));
 }
 
 /** Draws again at midnight: today and the week move on with no data changing. */
