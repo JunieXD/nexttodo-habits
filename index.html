@@ -4,20 +4,62 @@
     <meta charset="utf-8" />
   </head>
   <body>
-    <main>
-      <div class="head">
-        <nt-button id="earlier" variant="text"><nt-icon name="chevron-left"></nt-icon></nt-button>
-        <span id="week"></span>
-        <nt-button id="later" variant="text"><nt-icon name="chevron-right"></nt-icon></nt-button>
-        <nt-button id="edit" variant="text"></nt-button>
-      </div>
-      <div id="habits"></div>
-      <div id="add">
-        <input id="name" maxlength="40" enterkeyhint="done" />
-        <nt-select id="times" value="3"></nt-select>
-        <nt-button id="submit"></nt-button>
-      </div>
-    </main>
+    <div class="shell">
+      <main id="list">
+        <header class="top">
+          <nt-button id="earlier" class="round" variant="text"><nt-icon name="chevron-left"></nt-icon></nt-button>
+          <div class="range"><span id="range"></span><small id="range-days"></small></div>
+          <nt-button id="later" class="round" variant="text"><nt-icon name="chevron-right"></nt-icon></nt-button>
+          <div class="top-actions">
+            <nt-button id="this-week" variant="text"></nt-button>
+            <nt-button id="new" variant="tonal"><nt-icon name="plus" size="18"></nt-icon><span id="new-label"></span></nt-button>
+          </div>
+        </header>
+        <div id="overview" class="overview"></div>
+        <div id="weekdays" class="weekdays"></div>
+        <div id="habits" class="habits"></div>
+      </main>
+      <aside id="habit">
+        <div id="habit-in" class="habit-in" inert>
+          <header class="habit-head">
+            <span id="habit-glyph"></span>
+            <div class="habit-title">
+              <h1 id="habit-name"></h1>
+              <span id="habit-target"></span>
+            </div>
+            <nt-button id="edit" variant="tonal"><nt-icon name="pencil" size="16"></nt-icon><span id="edit-label"></span></nt-button>
+            <nt-button id="close" class="round" variant="text"><nt-icon name="x"></nt-icon></nt-button>
+          </header>
+          <div id="stats" class="stats"></div>
+          <nt-card>
+            <div class="month-nav">
+              <nt-button id="month-earlier" class="round" variant="text"><nt-icon name="chevron-left"></nt-icon></nt-button>
+              <div class="range"><span id="month"></span><small id="month-met"></small></div>
+              <nt-button id="month-later" class="round" variant="text"><nt-icon name="chevron-right"></nt-icon></nt-button>
+            </div>
+            <div id="calendar" class="calendar"></div>
+          </nt-card>
+          <nt-card>
+            <div class="day">
+              <div class="day-head">
+                <span id="day-label"></span>
+                <nt-stepper id="count" min="0"></nt-stepper>
+                <nt-button id="check" variant="tonal"></nt-button>
+              </div>
+              <textarea id="note" rows="3"></textarea>
+              <div class="note-actions">
+                <nt-button id="note-clear" variant="text"></nt-button>
+                <nt-button id="note-save" variant="tonal"></nt-button>
+              </div>
+            </div>
+          </nt-card>
+          <nt-card id="notes-card">
+            <div id="notes"></div>
+          </nt-card>
+        </div>
+      </aside>
+      <div id="edge" class="edge"></div>
+    </div>
     <script type="module" src="./src/main.ts"></script>
   </body>
 </html>

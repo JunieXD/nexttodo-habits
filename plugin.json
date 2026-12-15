@@ -1,26 +1,28 @@
 {
   "name": { "zh": "习惯打卡", "en": "Habits" },
-  "description": { "zh": "为习惯设定每周次数，每日打卡，查看本周的完成情况", "en": "Set a weekly target for each habit, check in daily, and see how this week is going" },
+  "description": { "zh": "为习惯设定每周或每天几次，打卡、写备注、按时提醒，查看完成情况", "en": "Set how many times a week or a day each habit is, check in, add notes, get reminders and see how it is going" },
   "author": { "name": "NextTodo" },
   "version": "2.0.0",
-  "api": "1.1",
+  "api": "1.2",
   "categories": ["habit"],
   "icon": "icon.svg",
   "screens": ["phone", "computer"],
+  "permissions": ["notify"],
   "pages": [{ "id": "week", "title": { "zh": "习惯打卡", "en": "Habits" }, "icon": "icon.svg", "file": "index.html" }],
   "panels": [{ "id": "today", "at": "next", "file": "panel.html" }],
+  "dialogs": [{ "id": "edit", "file": "edit.html" }],
   "background": "background.html",
   "agent": {
     "about": {
-      "zh": "习惯是每周要做几次的事，如每周跑步 3 次；做了的那天打卡，一周打卡的次数够了就是这周达标。",
-      "en": "A habit is something to do a number of times a week, such as running 3 times a week; it is checked in on the days it is done, and met in a week once checked in on enough days of it."
+      "zh": "习惯是每周要做几天、或每天要做几次的事，如每周跑步 3 天、每天喝水 8 次。做了就打卡：每周的习惯一天打卡一次，一周打卡的天数够了就是这周达标；每天的习惯一天可以打卡几次，次数够了就是这天达标。每天可以写一条备注，没打卡的日子也可以，比如没做的原因。",
+      "en": "A habit is something to do on a number of days a week, or a number of times a day, such as running on 3 days a week or drinking water 8 times a day. It is checked in when done: a weekly habit once on a day, met in a week once checked in on enough days of it; a daily habit several times a day, met on a day once checked in enough times. Each day can have a note, a day not checked in too, such as why it was missed."
     },
     "actions": [
       {
         "id": "habits",
         "description": {
-          "zh": "列出所有习惯：ID、名字、每周次数、本周打卡几次、连续达标几周，以及从 since 那天起打卡的日子",
-          "en": "Lists every habit: its ID, name, times a week, check-ins this week, weeks met in a row, and the days checked in on since `since`"
+          "zh": "列出所有习惯：ID、名字、次数（times）和每周还是每天（per）、提醒时间、图标和颜色、今天打卡几次、本周达标几天、连续达标几周或几天，以及从 since 那天起每天打卡的次数和备注",
+          "en": "Lists every habit: its ID, name, how many times (times) a week or a day (per), reminder time, icon and color, check-ins today, days met this week, weeks or days met in a row, and the check-ins and notes of each day since `since`"
         },
         "params": {
           "type": "object",
@@ -38,7 +40,10 @@
           "type": "object",
           "properties": {
             "name": { "type": "string", "minLength": 1, "maxLength": 40 },
-            "times": { "type": "integer", "minimum": 1, "maximum": 7, "description": "Times a week" }
+            "times": { "type": "integer", "minimum": 1, "maximum": 10, "description": "Days a week (at most 7), or times a day (at most 10)" },
+            "per": { "type": "string", "enum": ["week", "day"], "description": "week when not given" },
+            "icon": { "type": ["string", "null"], "enum": ["briefcase", "graduation-cap", "book", "pen", "file", "laptop", "code", "flask", "calculator", "lightbulb", "target", "house", "cart", "utensils", "coffee", "shirt", "baby", "paw", "heart", "gift", "dumbbell", "bike", "heart-pulse", "pill", "wallet", "piggy-bank", "plane", "car", "map-pin", "music", "camera", "palette", "gamepad", "star", "flag", "rocket", "trophy", "wrench", "leaf", "users", null], "description": "As folders have them; target when not given, the folders' default when null" },
+            "color": { "type": ["string", "null"], "pattern": "^(red|orange|amber|yellow|lime|green|teal|cyan|blue|indigo|purple|pink|brown|gray|#[0-9a-fA-F]{6})$", "description": "A folder color's name, or #rrggbb; the default color when null or not given" }
           },
           "required": ["name", "times"],
           "additionalProperties": false
@@ -46,7 +51,7 @@
       },
       {
         "id": "check_in",
-        "description": { "zh": "为习惯打卡，默认今天；可以补以前的某一天", "en": "Checks a habit in, today or on an earlier day" },
+        "description": { "zh": "为习惯打卡一次，默认今天；可以补以前的某一天。这天已经达标的不再加", "en": "Checks a habit in once, today or on an earlier day; nothing more once that day is met" },
         "params": {
           "type": "object",
           "properties": {
@@ -59,27 +64,69 @@
       },
       {
         "id": "uncheck",
-        "description": { "zh": "取消习惯某一天的打卡，默认今天", "en": "Takes back a habit's check-in on a day, today when not given" },
+        "description": { "zh": "取消习惯某一天的全部打卡，默认今天", "en": "Takes back all of a habit's check-ins on a day, today when not given" },
         "params": {
           "type": "object",
           "properties": {
             "habit": { "type": "string", "description": "The habit's ID or name" },
-            "date": { "type": "string", "format": "date", "description": "YYYY-MM-DD; today when not given" }
+            "date": { "type": "string", "format": "date", "description": "YYYY-MM-DD, not after today; today when not given" }
           },
           "required": ["habit"],
           "additionalProperties": false
         }
       },
       {
-        "id": "set_times",
-        "description": { "zh": "修改习惯每周的次数", "en": "Changes how many times a week a habit is to be done" },
+        "id": "set_target",
+        "description": { "zh": "修改习惯的次数，以及每周还是每天", "en": "Changes how many times a habit is to be done, and whether a week or a day" },
         "params": {
           "type": "object",
           "properties": {
             "habit": { "type": "string", "description": "The habit's ID or name" },
-            "times": { "type": "integer", "minimum": 1, "maximum": 7 }
+            "times": { "type": "integer", "minimum": 1, "maximum": 10, "description": "Days a week (at most 7), or times a day (at most 10)" },
+            "per": { "type": "string", "enum": ["week", "day"], "description": "As it is when not given" }
           },
           "required": ["habit", "times"],
+          "additionalProperties": false
+        }
+      },
+      {
+        "id": "set_note",
+        "description": { "zh": "写习惯某一天的备注，默认今天；空的删掉备注", "en": "Writes a habit's note on a day, today when not given; an empty one deletes it" },
+        "params": {
+          "type": "object",
+          "properties": {
+            "habit": { "type": "string", "description": "The habit's ID or name" },
+            "date": { "type": "string", "format": "date", "description": "YYYY-MM-DD, not after today; today when not given" },
+            "note": { "type": "string", "maxLength": 500 }
+          },
+          "required": ["habit", "note"],
+          "additionalProperties": false
+        }
+      },
+      {
+        "id": "set_reminder",
+        "description": { "zh": "设定习惯每天提醒的时间，null 不提醒；还没达标时才提醒，只在 App 上提醒；最多 20 个习惯设提醒", "en": "Sets when to be reminded of a habit each day, null for no reminder; it reminds only while not met yet, and only in the apps; at most 20 habits can have one" },
+        "params": {
+          "type": "object",
+          "properties": {
+            "habit": { "type": "string", "description": "The habit's ID or name" },
+            "at": { "type": ["string", "null"], "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$", "description": "HH:MM on the device's clock" }
+          },
+          "required": ["habit", "at"],
+          "additionalProperties": false
+        }
+      },
+      {
+        "id": "set_look",
+        "description": { "zh": "设定习惯的图标和颜色，同文件夹的；null 用默认的", "en": "Sets a habit's icon and color, as folders have them; null for the default" },
+        "params": {
+          "type": "object",
+          "properties": {
+            "habit": { "type": "string", "description": "The habit's ID or name" },
+            "icon": { "type": ["string", "null"], "enum": ["briefcase", "graduation-cap", "book", "pen", "file", "laptop", "code", "flask", "calculator", "lightbulb", "target", "house", "cart", "utensils", "coffee", "shirt", "baby", "paw", "heart", "gift", "dumbbell", "bike", "heart-pulse", "pill", "wallet", "piggy-bank", "plane", "car", "map-pin", "music", "camera", "palette", "gamepad", "star", "flag", "rocket", "trophy", "wrench", "leaf", "users", null], "description": "As folders have them; the folders' default when null; as it is when not given" },
+            "color": { "type": ["string", "null"], "pattern": "^(red|orange|amber|yellow|lime|green|teal|cyan|blue|indigo|purple|pink|brown|gray|#[0-9a-fA-F]{6})$", "description": "A folder color's name, or #rrggbb; the default color when null; as it is when not given" }
+          },
+          "required": ["habit"],
           "additionalProperties": false
         }
       }

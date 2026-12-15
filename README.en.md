@@ -2,13 +2,19 @@
 
 [简体中文](README.md)
 
-For habits you don't do every day: set how many times a week, such as running 3 times a week or reading 5.
+Set how many days a week a habit is for, such as running on 3 days a week, or how many times a day, such as drinking water 8 times a day.
 
-- Each habit has a row with a button for each day of this week: tap to check in, tap again to undo; go back to earlier weeks to fill in days you forgot.
-- At the top of Next, the habits not yet met this week, or checked in today, check in for today with a tap; with none to do, it takes no room.
-- On the right is how many times in the week shown, lit up once met; below, how many weeks in a row it has been met up to this one.
-- In Edit, change how many times a week, or delete a habit with its check-ins.
+- At the top, how many habits are met this week and done today; below, a whole week, Monday to Sunday, today marked. Go back a week at a time to fill in days you forgot, and This week to come back.
+- Each habit has a card: its icon and name, how far it has come this week (or today) and how much is left, and a circle for each day of the week: tap to check in, tap again to undo. For several times a day, each tap adds one, the circle filling round as far as it has come, and a tap once there are enough starts over.
+- Each habit can have an icon and a color, as folders do.
+- At the top of Next, the habits not yet met today or this week, or checked in today, check in for today with a tap; with none to do, it takes no room.
+- Tap a habit for its page (sliding in on the right on a computer, and away again with another tap): for days a week, days checked in, days in a row, weeks met in a row and days checked in this month; for times a day, days met, days met in a row and how much of the month was met; and below, a month of check-ins; choose a day to check in, change how many times or write a note (on days not checked in too, such as why it was missed), with the month's notes listed below for looking back at the start of a month.
+- In New, and Edit on a habit's page, set in a dialog its name, how many days a week or times a day (on two wheels), its icon and color, or delete it with its check-ins; in the apps, also set a time to be reminded while it is not yet met.
 - Check-ins are kept as NextTodo completions and sync to all your devices; habits stay out of your lists.
-- Agents such as Claude Code can list habits, check in and fill in days.
+- Agents such as Claude Code can list habits and notes, check in, fill in days, write notes, and change how often, when to be reminded, and the icon and color.
+
+Reminders come from the apps, each device scheduling its own, for up to 20 habits: once a habit is met on one device, the others take back that day's reminder (that week's for a weekly habit) usually within a minute of syncing it, while NextTodo is open there; where it is not open, the reminder still comes.
+
+The design draws on [Habits Plus](https://github.com/Eizenyz/nexttodo-habits-plus) by [Eizenyz](https://github.com/Eizenyz). Thanks.
 
 An example of a [NextTodo](https://github.com/JunieXD/NextTodo) plugin, made from the [plugin template](https://github.com/JunieXD/nexttodo-plugin-template).

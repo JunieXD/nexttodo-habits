@@ -1,74 +1,862 @@
-main {
-  max-width: 560px;
-  margin: 0 auto;
-  padding: var(--nt-space);
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+}
+
+/* How things move, as NextTodo's: out quickly, slowing to a stop. The tint of what is chosen, a card or a day. */
+:root {
+  --ease: cubic-bezier(0.2, 0.9, 0.25, 1);
+  --side: max(var(--nt-card-margin), 16px);
+  --chosen: color-mix(in srgb, var(--nt-primary) 12%, transparent);
+  /* The days in a card, from its sides: the week's names over them as far in. */
+  --cells-side: calc(var(--nt-space) - 4px);
+  --head: 52px;
+}
+
+/* The list alone in the middle; a habit chosen comes in beside it from the right, the list moving over, as NextTodo's
+   details do, and goes again the same way. Each scrolls on its own: scrolling one never moves the other. The habit as
+   wide as dragged to on this device (`--w`, main.ts), the list keeping 360 of it. */
+.shell {
+  --pane: clamp(360px, var(--w, 480px), 100vw - 360px);
+  --detail: 0px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--detail);
+  height: 100vh;
+  transition: grid-template-columns 0.32s var(--ease);
+}
+
+body.open .shell {
+  --detail: var(--pane);
+}
+
+/* What is in it no wider than 600, in its middle. */
+#list {
+  grid-area: 1 / 1;
+  min-width: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 max(0px, (100% - 600px) / 2) 32px;
+}
+
+#habit {
+  grid-area: 1 / 2;
+  overflow: hidden;
+  border-left: 1px solid var(--nt-outline-variant);
+  transition: border-color 0.32s;
+}
+
+/* Between them, as NextTodo's between its columns: dragged to make the habit wider or narrower, back to its own width
+   with a double click. */
+.edge {
+  grid-area: 1 / 2;
+  justify-self: start;
+  position: relative;
+  z-index: 1;
+  width: 8px;
+  margin-left: -4px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.edge::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 3px;
+  width: 2px;
+  background: var(--nt-primary);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+@media (hover: hover) {
+  .edge:hover::after {
+    opacity: 1;
+    transition-delay: 0.25s;
+  }
+}
+
+body.resizing .edge::after {
+  opacity: 1;
+  transition-delay: 0s;
+}
+
+body:not(.open) .edge {
+  display: none;
+}
+
+body.resizing {
+  cursor: col-resize;
+}
+
+body.resizing :is(.shell, .habit-in) {
+  transition: none;
+}
+
+body:not(.open) #habit {
+  border-left-color: transparent;
+}
+
+/* As wide as it will be while it comes in, not squeezed; what is in it no wider than 560, in its middle. */
+.habit-in {
+  width: var(--pane);
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  padding: 12px max(0px, (var(--pane) - 560px) / 2) 32px;
+  opacity: 0;
+  transform: translateX(24px);
+  transition:
+    opacity 0.24s,
+    transform 0.32s var(--ease);
 }
 
-.head {
+body.open .habit-in {
+  opacity: 1;
+  transform: none;
+}
+
+/* Another habit in place of the one shown. */
+.habit-in.swap {
+  animation: swap 0.28s var(--ease);
+}
+
+@keyframes swap {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+}
+
+/* A phone: the page scrolls, the habit pushed over the list as NextTodo's pages are, the list sliding away under it. */
+@media (max-width: 759px) {
+  .shell {
+    grid-template-columns: 100%;
+    height: auto;
+    overflow-x: clip;
+  }
+
+  #list,
+  #habit {
+    grid-area: 1 / 1;
+  }
+
+  .edge {
+    display: none;
+  }
+
+  #list {
+    overflow: visible;
+    transition:
+      transform 0.32s var(--ease),
+      opacity 0.24s,
+      visibility 0s;
+  }
+
+  /* Cut short only once covered: till then, as a narrower window comes, the page keeps where it was scrolled to. */
+  body.open #list[inert] {
+    max-height: 100vh;
+    overflow: hidden;
+  }
+
+  body.open #list {
+    transform: translateX(-25%);
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      transform 0.32s var(--ease),
+      opacity 0.24s,
+      visibility 0s 0.32s;
+  }
+
+  #habit {
+    max-height: 100vh;
+    border: 0;
+    transform: translateX(100%);
+    visibility: hidden;
+    transition:
+      transform 0.32s var(--ease),
+      visibility 0s 0.32s;
+  }
+
+  body.open #habit {
+    max-height: none;
+    overflow: visible;
+    transform: none;
+    visibility: visible;
+    transition:
+      transform 0.32s var(--ease),
+      visibility 0s;
+  }
+
+  .habit-in {
+    width: auto;
+    height: auto;
+    padding-inline: 0;
+    overflow: visible;
+    opacity: 1;
+    transform: none;
+  }
+
+  /* NextTodo's title names it, and its back is above. */
+  #habit-name,
+  #close {
+    display: none;
+  }
+}
+
+/* The week shown, going back and forth, and making a habit: on a line of their own where there is no room. */
+/* As high as the habit's head beside it, from the same top: the tiles under both in a line. */
+.top {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  min-height: 40px;
-  color: var(--nt-text-variant);
-  font-size: 14px;
-}
-
-#week {
-  flex: 1;
-  text-align: center;
-}
-
-.days {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
   gap: 4px;
-  margin-top: 8px;
+  min-height: var(--head);
+  margin-top: 12px;
+  padding: 0 calc(var(--side) - 8px);
 }
 
-.days button {
-  min-height: 44px;
-  padding: 0;
-  border-radius: var(--nt-radius-small);
-  font-size: 14px;
-  font-weight: 400;
+.top-actions {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.range {
+  flex: 1 0 130px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.3;
+}
+
+.range > span {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.range small {
+  font-size: 12px;
   color: var(--nt-text-variant);
+  font-variant-numeric: tabular-nums;
+}
+
+nt-icon {
+  pointer-events: none;
+}
+
+/* A card of the habits' own, as NextTodo's are. */
+.tile,
+.habit {
+  border-radius: var(--nt-radius);
+  background: var(--nt-group);
+  box-shadow: var(--nt-card-edge);
+  -webkit-backdrop-filter: var(--nt-card-backdrop);
+  backdrop-filter: var(--nt-card-backdrop);
+}
+
+/* How the week and today have gone, in two tiles: what, how many of how many, and a bar so full. */
+.overview {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 12px var(--side) 0;
+}
+
+/* As high with a bar under the numbers or without: the tiles of both columns in a line. */
+.tile {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  min-height: 64px;
+  padding: 12px 14px;
+}
+
+/* The label and the number on a line, the number under it where they don't fit. */
+.sum {
+  display: flex;
+  flex-flow: row wrap;
+  align-content: center;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 8px;
+}
+
+/* A figure in a circle, centred by its own height rather than the line's, which sits it low. */
+.num {
+  text-box: trim-both cap alphabetic;
+}
+
+.tile-label {
+  font-size: 13px;
+  color: var(--nt-text-variant);
+}
+
+.tile-value {
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.tile-value small {
+  margin-left: 2px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--nt-text-variant);
+}
+
+.bar {
+  flex-basis: 100%;
+  margin-top: 8px;
+  height: 6px;
+  border-radius: 3px;
+  overflow: hidden;
   background: var(--nt-surface-container);
 }
 
-.days button.on {
+.bar span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--nt-primary);
+  transition: width 0.5s var(--ease);
+}
+
+/* The days of the week, over the habits' days in the same columns. */
+.weekdays,
+.cells {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.weekdays {
+  margin: 16px calc(var(--nt-card-margin) + var(--cells-side)) 4px;
+}
+
+.weekday {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  font-size: 12px;
+  color: var(--nt-text-variant);
+}
+
+.weekday b {
+  width: 26px;
+  height: 26px;
+  border-radius: 13px;
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--nt-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.weekday.today {
+  color: var(--nt-primary);
+}
+
+.weekday.today b {
   color: var(--nt-on-primary);
   background: var(--nt-primary);
 }
 
-.days button.today {
-  outline: 2px solid var(--nt-primary);
-  outline-offset: -2px;
+/* A habit: its name and how far it has come, opening it, over its days of the week. */
+.habits {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
-.streak {
-  margin-top: 6px;
+.habit {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  margin: 0 var(--nt-card-margin);
 }
 
-#habits nt-select {
-  margin-top: 8px;
+/* The one shown, tinted, fading in and out. */
+.habit::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: var(--chosen);
+  opacity: 0;
+  transition: opacity 0.2s;
+  pointer-events: none;
 }
 
-/* The name across, under it how often on the left and the button on the right. */
-#add {
-  display: grid;
-  grid-template-columns: 1fr auto;
+.habit.chosen::before {
+  opacity: 1;
+}
+
+.habit.enter {
+  animation: rise 0.36s var(--ease);
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+.habit-top {
+  width: 100%;
+  min-height: 0;
+  display: flex;
   align-items: center;
-  gap: 8px;
-  margin-top: 8px;
+  gap: 12px;
+  padding: 10px var(--nt-space) 0;
+  border: 0;
+  border-radius: 0;
+  font: inherit;
+  font-weight: 400;
+  text-align: start;
+  color: var(--nt-text);
+  background: none;
+  cursor: pointer;
+  transition: background-color 0.15s;
 }
 
-#name {
-  grid-column: 1 / -1;
+@media (hover: hover) {
+  .habit-top:hover {
+    background-color: var(--nt-press);
+  }
+}
+
+.habit-top:active {
+  background-color: var(--nt-press);
+}
+
+.badge {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--tint) 14%, transparent);
+}
+
+.names {
+  flex: 1;
   min-width: 0;
+  white-space: normal;
+  display: flex;
+  flex-direction: column;
 }
 
-#times {
-  justify-self: start;
+.name {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.progress,
+.left {
+  font-size: 12px;
+  color: var(--nt-text-variant);
+  font-variant-numeric: tabular-nums;
+}
+
+.left {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.left.met {
+  color: var(--nt-success);
+  font-weight: 600;
+}
+
+.cells {
+  padding: 0 var(--cells-side) 6px;
+}
+
+/* The list wide enough (main.ts): a habit on one line, its days at the end under the week's names. */
+.roomy .habit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.roomy .habit-top {
+  padding: 10px 12px 10px var(--nt-space);
+}
+
+.roomy .weekdays,
+.roomy .cells {
+  grid-template-columns: repeat(7, 40px);
+}
+
+.roomy .weekdays {
+  justify-content: end;
+  margin-inline: 0;
+  padding-right: calc(var(--nt-card-margin) + 8px);
+}
+
+.roomy .cells {
+  align-items: center;
+  padding: 0 8px 0 0;
+}
+
+/* A day to check in on. */
+.cell {
+  height: 40px;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  font: inherit;
+  background: none;
+  cursor: pointer;
+}
+
+.cell:disabled {
+  cursor: default;
+}
+
+/* A day's mark: an empty ring; part of the way round once checked in on but not yet as often as the day needs; filled
+   once met. */
+.dot {
+  position: relative;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--nt-primary);
+  transition:
+    background-color 0.2s,
+    color 0.2s,
+    transform 0.15s var(--ease);
+}
+
+.dot svg {
+  position: absolute;
+  inset: 0;
+  transform: rotate(-90deg);
+  fill: none;
+  stroke-width: 2.5;
+  pointer-events: none;
+}
+
+.track {
+  stroke: color-mix(in srgb, var(--nt-outline) 40%, transparent);
+}
+
+.dot.today .track {
+  stroke: color-mix(in srgb, var(--nt-primary) 45%, transparent);
+}
+
+.arc {
+  stroke: var(--nt-primary);
+  stroke-linecap: round;
+}
+
+.dot:not(.part) .arc {
+  display: none;
+}
+
+.dot.on {
+  color: var(--nt-on-primary);
+  background-color: var(--nt-primary);
+}
+
+.dot.on svg {
+  display: none;
+}
+
+@media (hover: hover) {
+  .cells .cell:not(:disabled):hover .dot:not(.on) {
+    background-color: var(--nt-press);
+  }
+}
+
+.cell:not(:disabled):active .dot {
+  transform: scale(0.86);
+}
+
+.cell:disabled .dot {
+  opacity: 0.35;
+}
+
+/* Met just now. */
+.dot.pop {
+  animation: pop 0.4s var(--ease);
+}
+
+@keyframes pop {
+  0% {
+    transform: scale(0.6);
+  }
+  55% {
+    transform: scale(1.12);
+  }
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding-top: 8vh;
+}
+
+/* A habit: its head, how it has gone, its month, a day of it, the month's notes. */
+.habit-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: var(--head);
+  padding: 0 var(--side);
+}
+
+#habit-glyph .badge {
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+}
+
+.habit-title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+#habit-name {
+  margin: 0;
+  font: var(--nt-title-weight) 20px/1.25 var(--nt-title-font);
+  letter-spacing: var(--nt-title-tracking);
+  overflow-wrap: anywhere;
+}
+
+#habit-target {
+  font-size: 13px;
+  color: var(--nt-text-variant);
+}
+
+.stats {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 10px;
+  margin: 12px var(--side) 0;
+}
+
+.month-nav {
+  display: flex;
+  align-items: center;
+  padding: 8px 4px 0;
+}
+
+#month-met {
+  min-height: 1.3em;
+}
+
+.calendar {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  padding: 4px 8px 10px;
+}
+
+.calendar .weekday {
+  padding: 6px 0;
+}
+
+/* A day of the month to choose, on a patch once chosen: the day's number in its mark. */
+.calendar .cell {
+  justify-self: center;
+  width: min(44px, 100%);
+  height: 42px;
+  border-radius: 12px;
+  transition: background-color 0.15s;
+}
+
+.calendar .cell.chosen {
+  background-color: var(--chosen);
+}
+
+@media (hover: hover) {
+  .calendar .cell:not(:disabled, .chosen):hover {
+    background-color: var(--nt-press);
+  }
+}
+
+.calendar .dot {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--nt-text);
+}
+
+.calendar .dot:not(.part) .track {
+  stroke: transparent;
+}
+
+.calendar .dot.today {
+  color: var(--nt-primary);
+  font-weight: 700;
+}
+
+.calendar .dot.on {
+  color: var(--nt-on-primary);
+}
+
+/* A note on that day. */
+.calendar .cell.noted .dot::after {
+  content: "";
+  position: absolute;
+  bottom: 3px;
+  width: 4px;
+  height: 4px;
+  border-radius: 2px;
+  background: currentColor;
+}
+
+.day {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px var(--nt-space) 14px;
+}
+
+.day-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 40px;
+}
+
+#day-label {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+#note {
+  width: 100%;
+  min-height: 88px;
+  resize: vertical;
+  font: inherit;
+}
+
+.note-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* The month's notes: each day's mark, as in the month, by what was written and how the day went. */
+.noted-day {
+  position: relative;
+  width: 100%;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px var(--nt-space);
+  border: 0;
+  border-radius: 0;
+  font: inherit;
+  font-weight: 400;
+  text-align: start;
+  white-space: normal;
+  color: var(--nt-text);
+  background: none;
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+
+/* From the text on, past the mark, where NextTodo's lines start at the text; across where they go across (0). */
+.noted-day + .noted-day::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: calc(var(--nt-separator-inset) + min(var(--nt-separator-inset), 1px) * 44);
+  right: 0;
+  border-top: 0.5px solid var(--nt-outline-variant);
+}
+
+@media (hover: hover) {
+  .noted-day:hover {
+    background-color: var(--nt-press);
+  }
+}
+
+.noted-day:active {
+  background-color: var(--nt-press);
+}
+
+.noted-day .dot {
+  flex: none;
+  font-size: 13px;
+  color: var(--nt-text);
+}
+
+.noted-day .dot.on {
+  color: var(--nt-on-primary);
+}
+
+.noted-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.noted-text > span:first-child {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  font-size: 15px;
+}
+
+.noted-text small {
+  font-size: 12px;
+  color: var(--nt-text-variant);
+}
+
+.noted-text small.met {
+  color: var(--nt-success);
+}
+
+.none {
+  margin: 0;
+  padding: 14px var(--nt-space);
+  font-size: 14px;
+  color: var(--nt-text-variant);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before {
+    animation: none !important;
+    transition-duration: 0s !important;
+  }
 }

@@ -1,33 +1,40 @@
-// At the top of 接下来: the habits still to do this week, or done today, to check in on today with a tap.
+// At the top of 接下来: the habits still to do today or this week, or checked in on today, to check in on today with a
+// tap.
 import "./panel.css";
-import { day, drawAtMidnight, inWeek, monday, read, say, state, toggle } from "./habits";
+import { count, day, drawAtMidnight, glyph, goal, inWeek, met, monday, progress, read, say, state, tap } from "./habits";
 
 const box = document.querySelector<HTMLElement>("#today")!;
 const label = document.querySelector<HTMLElement>("#label")!;
 const list = document.querySelector<HTMLElement>("#habits")!;
 
+/** The buttons, by habit: drawn again in place, for a tap's colour to change smoothly. */
+const drawn = new Map<string, HTMLButtonElement>();
+
 function draw() {
   drawAtMidnight(draw);
   const today = day(new Date());
   const start = monday(new Date());
-  const shown = state.habits.filter((h) => h.days.has(today) || inWeek(h.days, start) < h.times);
+  const shown = state.habits.filter((h) => count(h, today) > 0 || (h.per === "day" ? !met(h, today) : inWeek(h, start) < h.times));
   box.hidden = !shown.length;
   label.textContent = say().today;
-  // Drawn anew, the button in focus is found again by its habit, for the keyboard to stay where it was.
-  const focused = document.activeElement instanceof HTMLElement ? document.activeElement.dataset.habit : undefined;
-  list.replaceChildren(
-    ...shown.map((habit) => {
-      const done = habit.days;
-      const button = document.createElement("button");
-      button.textContent = `${habit.name} ${inWeek(done, start)}/${habit.times}`;
-      button.dataset.habit = habit.id;
-      button.classList.toggle("on", done.has(today));
-      button.setAttribute("aria-pressed", String(done.has(today)));
-      button.addEventListener("click", () => void toggle(habit, today));
-      return button;
-    }),
-  );
-  if (focused) list.querySelector<HTMLElement>(`[data-habit="${CSS.escape(focused)}"]`)?.focus();
+  const buttons = shown.map((habit) => {
+    const n = count(habit, today);
+    let button = drawn.get(habit.id);
+    if (!button) {
+      button = document.createElement("button");
+      button.addEventListener("click", () => void tap(habit.id, day(new Date())));
+      drawn.set(habit.id, button);
+    }
+    // On a met one's colour, in the text's.
+    button.replaceChildren(glyph({ icon: habit.icon, color: met(habit, today) ? undefined : habit.color }, 15), `${habit.name} ${progress(habit)}/${habit.times}`);
+    button.classList.toggle("on", met(habit, today));
+    button.classList.toggle("part", n > 0 && n < goal(habit));
+    button.setAttribute("aria-pressed", String(met(habit, today)));
+    return button;
+  });
+  for (const id of drawn.keys()) if (!shown.some((h) => h.id === id)) drawn.delete(id);
+  // Put back only when they changed: one put back loses its focus, and its colour changes at once.
+  if (buttons.length !== list.children.length || buttons.some((b, i) => list.children[i] !== b)) list.replaceChildren(...buttons);
 }
 
 async function load() {

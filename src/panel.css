@@ -18,27 +18,74 @@
 #habits {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 10px 8px;
 }
 
 #habits button {
   position: relative;
-  min-height: 36px;
-  padding: 0 14px;
-  border-radius: 18px;
-  font-weight: 400;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 0 12px 0 10px;
+  border-radius: 16px;
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
   color: var(--nt-text);
   background: var(--nt-surface-container);
+  transition:
+    background-color 0.2s,
+    color 0.2s,
+    transform 0.15s cubic-bezier(0.2, 0.9, 0.25, 1);
 }
 
-/* A tap's 44, the rows of buttons 8 apart. */
+/* A tap's 44, the rows of buttons 10 apart. */
 #habits button::before {
   content: "";
   position: absolute;
-  inset: -4px 0;
+  inset: -6px 0;
+}
+
+/* Under the mouse, pressed: the text's colour over it, as NextTodo's buttons. */
+#habits button::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: currentColor;
+  opacity: 0;
+  transition: opacity 0.15s;
+  pointer-events: none;
+}
+
+@media (hover: hover) {
+  #habits button:hover::after {
+    opacity: 0.08;
+  }
+}
+
+#habits button:active {
+  transform: scale(0.95);
+}
+
+#habits button:active::after {
+  opacity: 0.12;
 }
 
 #habits button.on {
   color: var(--nt-on-primary);
   background: var(--nt-primary);
+}
+
+/* Checked in today, not yet as often as the day needs. */
+#habits button.part {
+  color: var(--nt-on-primary-container);
+  background: var(--nt-primary-container);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #habits button {
+    transition: none;
+  }
 }

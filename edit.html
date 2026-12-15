@@ -1,0 +1,29 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+  </head>
+  <body>
+    <div class="form">
+      <label class="field"><span id="name-label"></span><input id="name" maxlength="40" enterkeyhint="done" /></label>
+      <nt-card id="often-card">
+        <div class="often">
+          <span id="lead"></span>
+          <nt-wheel id="per"><option value="week"></option><option value="day"></option></nt-wheel>
+          <nt-wheel id="times"></nt-wheel>
+          <span id="unit"></span>
+        </div>
+      </nt-card>
+      <nt-card>
+        <nt-row id="look" clickable chevron><span id="look-label"></span><span id="look-glyph" slot="end"></span></nt-row>
+        <nt-row id="remind"><span id="remind-label"></span><nt-time id="at" slot="end" optional></nt-time></nt-row>
+      </nt-card>
+      <div class="actions">
+        <nt-button id="remove" variant="danger"></nt-button>
+        <nt-button id="cancel" variant="text"></nt-button>
+        <nt-button id="save"></nt-button>
+      </div>
+    </div>
+    <script type="module" src="./src/edit.ts"></script>
+  </body>
+</html>

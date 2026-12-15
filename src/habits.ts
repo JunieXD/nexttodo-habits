@@ -1,60 +1,193 @@
-import type { Completion, Due, PluginOp, Task } from "@nexttodo/plugin";
+import type { Completion, Due, FolderColor, FolderIcon, PluginOp, Task } from "@nexttodo/plugin";
 
-/** A habit is a task in the plugin's hidden folder, repeating every day and done on each day checked in on; met in
- * a week done `times` times in it. */
-export type Habit = { id: string; name: string; times: number; from?: string; records: Completion[]; days: Set<string> };
+/** How often a habit is to be done: on `times` days a week, or `times` times a day. */
+export type Per = "week" | "day";
+
+/** A habit is a task in the plugin's hidden folder, repeating every day and done once for each check-in: met in a
+ * week checked in on `times` days of it, or met on a day checked in `times` times in it. `at` is when to be reminded,
+ * `HH:MM`, on this device's clock. `icon` and `color` are as folders have them. `key` keeps its notes. `since` is the
+ * first day it counts on: the day it was made, or of its first check-in, made up or moved from version 1. */
+export type Habit = {
+  id: string;
+  name: string;
+  times: number;
+  per: Per;
+  at?: string;
+  icon?: FolderIcon;
+  color?: FolderColor;
+  from?: string;
+  key: string;
+  since: string;
+  records: Completion[];
+  counts: Map<string, number>;
+};
+
+/** What a habit is made with or changed to, all of it, in the page's form. */
+export type Fields = Pick<Habit, "name" | "times" | "per" | "at" | "icon" | "color">;
 
 /** What a habit's task keeps in its description, the plugin's own in a hidden folder: made, changed, synced, undone
- * and imported along with it, and kept as it is when the plugin is rolled back. `from` is the habit of version 1 it
- * was moved from. */
-type About = { times: number; from?: string };
+ * and imported along with it, and kept as it is when the plugin is rolled back. `per` is there for a habit of each
+ * day alone, as version 2 started out weekly; `from` is the habit of version 1 it was moved from. `key` is the ID the
+ * habit was made with, which its notes are kept under: an import gives the task a new ID and keeps the description. */
+type About = { times: number; per?: "day"; at?: string; icon?: FolderIcon; color?: FolderColor; from?: string; key: string };
 const about = (t: Task) => JSON.parse(t.description) as About;
+type Described = Pick<Habit, "times" | "per" | "at" | "icon" | "color" | "from" | "key">;
+const describe = ({ times, per, at, icon, color, from, key }: Described): string =>
+  JSON.stringify({
+    times,
+    ...(per === "day" && { per }),
+    ...(at && { at }),
+    ...(icon && { icon }),
+    ...(color && { color }),
+    ...(from && { from }),
+    key,
+  } satisfies About);
+
+/** The icon a habit is made with, unless another is chosen: one of its own, as a folder's is for none. */
+export const NEW_ICON: FolderIcon = "target";
+
+/** The most times a habit can be done in its time. */
+export const MOST: Record<Per, number> = { week: 7, day: 10 };
+/** The most habits with a reminder: as many as a plugin may have waiting on a device, one each. */
+export const MOST_REMINDERS = 20;
 
 const DAILY: NonNullable<Due["repeat"]> = { every: 1, unit: "day", from: "due" };
 
-
 const TEXT = {
   zh: {
+    thisWeek: "本周",
+    lastWeek: "上周",
+    weeksAgo: (n: number) => `${n} 周前`,
+    earlierWeek: "上一周",
+    laterWeek: "下一周",
+    backToThisWeek: "回到本周",
+    add: "新建",
+    create: "添加",
+    addFirst: "添加习惯",
+    newHabit: "新建习惯",
+    editHabit: "编辑习惯",
     edit: "编辑",
-    done: "完成",
-    add: "添加",
-    name: "新习惯，如“跑步”",
-    times: (n: number) => `每周 ${n} 次`,
-    timesOf: (name: string) => (name ? `“${name}”每周次数` : "每周次数"),
-    streak: (n: number) => `连续 ${n} 周达标`,
-    empty: "暂无习惯",
-    emptySub: "在下方添加习惯，设定每周次数",
-    remove: "删除",
+    close: "收起",
+    save: "保存",
+    cancel: "取消",
+    name: "名字",
+    namePlaceholder: "如“跑步”",
+    often: "目标",
+    look: "图标和颜色",
+    target: ({ times, per }: { times: number; per: Per }) => (per === "week" ? `每周 ${times} 天` : `每天 ${times} 次`),
+    lead: "每",
+    perName: { week: "周", day: "天" } as Record<Per, string>,
+    unit: (per: Per, _times: number) => (per === "week" ? "天" : "次"),
+    empty: "从一个小习惯开始",
+    emptySub: "设定每周几天或每天几次，做了就打卡",
+    weekMet: (now: boolean) => (now ? "本周达标" : "这周达标"),
+    todayDone: "今天完成",
+    progress: ({ per, times }: Habit, done: number) => (per === "week" ? `本周 ${done}/${times} 天` : `今天 ${done}/${times} 次`),
+    left: ({ per }: Habit, n: number) => (per === "week" ? `还差 ${n} 天` : `还差 ${n} 次`),
+    met: "已达标",
+    total: ({ per }: Habit) => (per === "week" ? "累计打卡" : "累计达标"),
+    running: "当前连续",
+    streak: "连续达标",
+    dayUnit: "天",
+    weekUnit: "周",
+    monthMet: ({ per }: Habit, { days, met }: { days: number; met: number }, now: boolean) =>
+      `${now ? "本月" : ""}${per === "week" ? `打卡 ${met} 天` : `达标 ${met}/${days} 天 · ${Math.round((met / days) * 100)}%`}`,
+    remove: "删除习惯",
     removeAsk: (name: string) => `删除“${name}”及其打卡记录？`,
     days: ["一", "二", "三", "四", "五", "六", "日"],
-    earlier: "上一周",
-    later: "下一周",
+    earlierMonth: "上个月",
+    laterMonth: "下个月",
     today: "今天打卡",
+    checkIn: "打卡",
+    checkedIn: "已打卡",
+    checkedSome: (n: number, of: number) => `打卡 ${n}/${of} 次`,
+    missed: "未打卡",
+    checkIns: "打卡次数",
+    note: "备注",
+    notePlaceholder: "这一天的情况，如没做的原因",
+    clear: "清空",
+    clearAsk: "清空这一天的备注？",
+    saved: "已保存",
+    notes: "本月备注",
+    noNotes: "本月没有备注",
+    remind: "提醒",
+    remindAt: (at: string) => `${at} 提醒`,
+    remindFull: `最多给 ${MOST_REMINDERS} 个习惯设提醒`,
+    remindBody: (h: Habit, count: number) => (h.per === "day" ? `今天已打卡 ${count}/${h.times} 次` : `本周已打卡 ${count}/${h.times} 天`),
     noHabit: (name: string) => `没有习惯“${name}”，habits 动作列出所有习惯`,
     afterToday: (date: string, today: string) => `${date} 晚于今天（${today}）`,
+    tooMany: (per: Per) => (per === "week" ? "每周最多 7 天" : "每天最多 10 次"),
     exists: (name: string) => `已有习惯“${name}”`,
     twice: (name: string) => `有不止一个习惯叫“${name}”，请用 habits 动作列出的 ID`,
     moving: "正在搬入旧版的习惯，请稍后再试",
     untitled: "未命名习惯",
   },
   en: {
+    thisWeek: "This week",
+    lastWeek: "Last week",
+    weeksAgo: (n: number) => `${n} weeks ago`,
+    earlierWeek: "Previous week",
+    laterWeek: "Next week",
+    backToThisWeek: "This week",
+    add: "New",
+    create: "Add",
+    addFirst: "Add a habit",
+    newHabit: "New habit",
+    editHabit: "Edit habit",
     edit: "Edit",
-    done: "Done",
-    add: "Add",
-    name: "A new habit, such as “Run”",
-    times: (n: number) => (n === 1 ? "Once a week" : `${n} times a week`),
-    timesOf: (name: string) => (name ? `How many times a week for “${name}”` : "How many times a week"),
-    streak: (n: number) => (n === 1 ? "Met 1 week in a row" : `Met ${n} weeks in a row`),
-    empty: "No habits yet",
-    emptySub: "Add one below, with how many times a week",
-    remove: "Delete",
+    close: "Close",
+    save: "Save",
+    cancel: "Cancel",
+    name: "Name",
+    namePlaceholder: "Such as “Run”",
+    often: "Goal",
+    look: "Icon and color",
+    target: ({ times, per }: { times: number; per: Per }) =>
+      per === "week" ? (times === 1 ? "1 day a week" : `${times} days a week`) : times === 1 ? "Once a day" : `${times} times a day`,
+    lead: "",
+    perName: { week: "week", day: "day" } as Record<Per, string>,
+    unit: (per: Per, times: number) => `${per === "week" ? "day" : "time"}${times === 1 ? "" : "s"} a`,
+    empty: "Start with a small habit",
+    emptySub: "Set how many days a week or times a day, and check in when done",
+    weekMet: (now: boolean) => (now ? "Met this week" : "Met that week"),
+    todayDone: "Done today",
+    progress: ({ per, times }: Habit, done: number) => (per === "week" ? `This week ${done}/${times} days` : `Today ${done}/${times} times`),
+    left: ({ per }: Habit, n: number) => (per === "week" ? `${n} ${n === 1 ? "day" : "days"} to go` : `${n} ${n === 1 ? "time" : "times"} to go`),
+    met: "Met",
+    total: ({ per }: Habit) => (per === "week" ? "Days checked in" : "Days met"),
+    running: "Days in a row",
+    streak: "Met in a row",
+    dayUnit: "d",
+    weekUnit: "wk",
+    monthMet: ({ per }: Habit, { days, met }: { days: number; met: number }, now: boolean) =>
+      per === "week"
+        ? `${now ? "This month: " : ""}checked in on ${met} ${met === 1 ? "day" : "days"}`
+        : `${now ? "This month: " : ""}met on ${met} of ${days} days · ${Math.round((met / days) * 100)}%`,
+    remove: "Delete habit",
     removeAsk: (name: string) => `Delete “${name}” and its check-ins?`,
     days: ["M", "T", "W", "T", "F", "S", "S"],
-    earlier: "Previous week",
-    later: "Next week",
+    earlierMonth: "Previous month",
+    laterMonth: "Next month",
     today: "Check in today",
+    checkIn: "Check in",
+    checkedIn: "Checked in",
+    checkedSome: (n: number, of: number) => `${n} of ${of} times`,
+    missed: "Not checked in",
+    checkIns: "Check-ins",
+    note: "Note",
+    notePlaceholder: "How the day went, such as why it was missed",
+    clear: "Clear",
+    clearAsk: "Clear this day's note?",
+    saved: "Saved",
+    notes: "Notes this month",
+    noNotes: "No notes this month",
+    remind: "Reminder",
+    remindAt: (at: string) => `Reminder at ${at}`,
+    remindFull: `At most ${MOST_REMINDERS} habits can have a reminder`,
+    remindBody: (h: Habit, count: number) => (h.per === "day" ? `Checked in ${count} of ${h.times} times today` : `Checked in on ${count} of ${h.times} days this week`),
     noHabit: (name: string) => `No habit “${name}”; the habits action lists them`,
     afterToday: (date: string, today: string) => `${date} is after today, ${today}`,
+    tooMany: (per: Per) => (per === "week" ? "At most 7 days a week" : "At most 10 times a day"),
     exists: (name: string) => `There is a habit “${name}” already`,
     twice: (name: string) => `More than one habit is called “${name}”; give its ID from the habits action`,
     moving: "Moving the habits of the old version in; try again in a moment",
@@ -79,15 +212,65 @@ export const state = {
   habits: [] as Habit[],
 };
 
-/** How many of `days` are in the week starting `start`. */
-export const inWeek = (days: Set<string>, start: Date) => week(start).filter((d) => days.has(d)).length;
+/** How many times `habit` was checked in on `date`. */
+export const count = (habit: Habit, date: string) => habit.counts.get(date) ?? 0;
+/** How many check-ins make a day of `habit` done. */
+export const goal = (habit: Habit) => (habit.per === "day" ? habit.times : 1);
+export const met = (habit: Habit, date: string) => count(habit, date) >= goal(habit);
+/** On how many days of the week starting `start` `habit` was met. */
+export const inWeek = (habit: Habit, start: Date) => week(start).filter((d) => met(habit, d)).length;
 
-/** The weeks in a row up to this one the habit was met, this one counted once it is. */
-export function streak(habit: Habit) {
-  let start = monday(new Date());
-  let n = inWeek(habit.days, start) >= habit.times ? 1 : 0;
-  for (start = plus(start, -7); inWeek(habit.days, start) >= habit.times; start = plus(start, -7)) n++;
+/** How far `habit` has come on the day of `on`: check-ins that day for a habit of each day, days that week for a
+ * weekly one. */
+export const progress = (habit: Habit, on = new Date()) => (habit.per === "day" ? count(habit, day(on)) : inWeek(habit, monday(on)));
+
+/** The days in a row up to today `habit` was met, today counted once it is. */
+export function daysInARow(habit: Habit) {
+  let n = 0;
+  for (let date = met(habit, day(new Date())) ? new Date() : plus(new Date(), -1); met(habit, day(date)); date = plus(date, -1)) n++;
   return n;
+}
+
+/** The days, or the weeks, in a row up to today `habit` was met, today or this week counted once it is. */
+export function streak(habit: Habit) {
+  if (habit.per === "day") return daysInARow(habit);
+  let start = monday(new Date());
+  let n = inWeek(habit, start) >= habit.times ? 1 : 0;
+  for (start = plus(start, -7); inWeek(habit, start) >= habit.times; start = plus(start, -7)) n++;
+  return n;
+}
+
+/** Whether `habit` is met in the week starting `start`: on enough days of it, or, of each day, on each of its days it
+ * counts on up to today. */
+export function weekMet(habit: Habit, start: Date) {
+  if (habit.per === "week") return inWeek(habit, start) >= habit.times;
+  const today = day(new Date());
+  return week(start).every((d) => d < habit.since || d > today || met(habit, d));
+}
+
+/** Whether `habit` needs nothing more today: met today, or, of a weekly one, checked in today or met this week. */
+export const doneToday = (habit: Habit) =>
+  habit.per === "day" ? met(habit, day(new Date())) : count(habit, day(new Date())) > 0 || weekMet(habit, monday(new Date()));
+
+/** On how many days `habit` was met, all told. */
+export const daysMet = (habit: Habit) => [...habit.counts.keys()].filter((d) => met(habit, d)).length;
+
+/** Of the days of `month`, its first at noon, `habit` counts on up to today: how many there are, and on how many it was
+ * met. */
+export function monthMet(habit: Habit, month: Date) {
+  const today = day(new Date());
+  const length = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+  const days = Array.from({ length }, (_, i) => day(plus(month, i))).filter((d) => d >= habit.since && d <= today);
+  return { days: days.length, met: days.filter((d) => met(habit, d)).length };
+}
+
+/** `look`'s icon in its colour, as folders draw theirs. */
+export function glyph(look: Pick<Habit, "icon" | "color">, size: number) {
+  const g = document.createElement("nt-glyph");
+  if (look.icon) g.setAttribute("icon", look.icon);
+  if (look.color) g.setAttribute("color", look.color);
+  g.setAttribute("size", String(size));
+  return g;
 }
 
 export async function read() {
@@ -101,9 +284,12 @@ export async function read() {
     // server numbered them, those not numbered yet after, in the order of one change.
     .sort((a, b) => a.created_at - b.created_at || (a.number || Infinity) - (b.number || Infinity) || (a.sort_key < b.sort_key ? -1 : 1))
     .map((t) => {
+      const { times, per = "week", at, icon, color, from, key } = about(t);
       const records = completions.filter((c) => c.task_id === t.id);
-      const days = new Set(records.filter((c) => !c.deleted).map((c) => c.done));
-      return { id: t.id, name: t.title, ...about(t), records, days };
+      const counts = new Map<string, number>();
+      for (const c of records) if (!c.deleted) counts.set(c.done, (counts.get(c.done) ?? 0) + 1);
+      const since = [...counts.keys(), day(new Date(t.created_at))].sort()[0];
+      return { id: t.id, name: t.title, times, per, at, icon, color, from, key, since, records, counts };
     });
 }
 
@@ -112,23 +298,39 @@ export const title = (name: string) => name.replace(/[^\P{Cc}\n\r\t]/gu, "").rep
 
 export const named = (name: string) => state.habits.filter((h) => h.name === name);
 
-/** Checks `habit` in on `date`: a time done on that day, due that day for the record to tell of it. */
+/** Checks `habit` in once on `date`: a time done on that day, due that day for the record to tell of it. */
 const checkIn = (habit: string, date: string): PluginOp => ({ op: "task.update", id: habit, due: { date, repeat: DAILY }, done: true, today: date });
 
-/** What checks `habit` in on `date`, bringing back a check-in taken back rather than adding one. */
-export function checkInOps(habit: Habit, date: string): PluginOp[] {
-  if (habit.days.has(date)) return [];
-  const taken = habit.records.find((c) => c.deleted && c.done === date);
-  return [taken ? { op: "completion.restore", task_id: habit.id, due: taken.due, again: taken.again } : checkIn(habit.id, date)];
+/** What makes `habit` checked in `n` times on `date`: check-ins taken back come back before new ones are made, and
+ * the latest go first. Two devices offline may each have made one. */
+export function countOps(habit: Habit, date: string, n: number): PluginOp[] {
+  const kept = habit.records.filter((c) => c.done === date && !c.deleted).sort((a, b) => b.again - a.again || (a.due < b.due ? 1 : -1));
+  if (n < kept.length) return kept.slice(0, kept.length - n).map((c) => ({ op: "completion.delete", task_id: habit.id, due: c.due, again: c.again }));
+  const taken = habit.records.filter((c) => c.done === date && c.deleted).slice(0, n - kept.length);
+  const ops: PluginOp[] = taken.map((c) => ({ op: "completion.restore", task_id: habit.id, due: c.due, again: c.again }));
+  for (let i = kept.length + taken.length; i < n; i++) ops.push(checkIn(habit.id, date));
+  return ops;
 }
 
-/** What takes back `habit`'s check-ins on `date`: two devices offline may each have made one. */
-export const uncheckOps = (habit: Habit, date: string): PluginOp[] =>
-  habit.records
-    .filter((c) => !c.deleted && c.done === date)
-    .map((c) => ({ op: "completion.delete", task_id: habit.id, due: c.due, again: c.again }));
+let counting: Promise<unknown> = Promise.resolve();
 
-export const toggle = (habit: Habit, date: string) => nt.apply(habit.days.has(date) ? uncheckOps(habit, date) : checkInOps(habit, date));
+/** Checks `habit` in on `date` as many times as `to` gives for it as it is then: one after another, each by what the one
+ * before left, as two taps in a row would otherwise both count from before either. */
+export function recount(habit: string, date: string, to: (habit: Habit) => number) {
+  const done = counting.then(async () => {
+    await read();
+    const now = state.habits.find((h) => h.id === habit);
+    const ops = now ? countOps(now, date, to(now)) : [];
+    if (ops.length) await nt.apply(ops);
+  });
+  counting = done.catch(() => undefined);
+  return done;
+}
+
+export const setCount = (habit: string, date: string, n: number) => recount(habit, date, () => n);
+
+/** One more check-in on `date`, or none once it is done that day. */
+export const tap = (habit: string, date: string) => recount(habit, date, (h) => (met(h, date) ? 0 : count(h, date) + 1));
 
 const folderOps = (): { folder: string; ops: PluginOp[] } => {
   if (state.folder) return { folder: state.folder, ops: [] };
@@ -136,30 +338,74 @@ const folderOps = (): { folder: string; ops: PluginOp[] } => {
   return { folder, ops: [{ op: "folder.create", id: folder, name: "habits", access: "hidden" }] };
 };
 
-const create = (id: string, folder: string, name: string, about: About): PluginOp => ({
+const create = (id: string, folder: string, name: string, habit: Omit<Described, "key">): PluginOp => ({
   op: "task.create",
   id,
   folder_id: folder,
   title: name,
-  description: JSON.stringify(about),
+  description: describe({ ...habit, key: id }),
   due: { date: day(new Date()), repeat: DAILY },
 });
 
-/** Adds a habit, making the plugin's folder the first time; gives its ID. */
-export async function addHabit(name: string, times: number) {
+/** Adds a habit of `fields`, making the plugin's folder the first time, or changes `habit` to them, in one change; gives
+ * its ID. At most `MOST_REMINDERS` habits have a reminder. */
+export async function saveHabit(habit: Habit | undefined, { name, ...about }: Fields) {
+  if (about.at && !habit?.at && state.habits.filter((h) => h.at).length >= MOST_REMINDERS) throw new Error(say().remindFull);
+  if (habit) {
+    await nt.apply([{ op: "task.update", id: habit.id, title: name, description: describe({ ...habit, ...about }) }]);
+    return habit.id;
+  }
   const id = nt.id();
   const { folder, ops } = folderOps();
-  await nt.apply([...ops, create(id, folder, name, { times })]);
+  await nt.apply([...ops, create(id, folder, name, about)]);
   return id;
 }
 
-export const setTimes = ({ id, times, from }: Habit, to: number) =>
-  times === to ? Promise.resolve() : nt.apply([{ op: "task.update", id, description: JSON.stringify({ times: to, from }) }]);
+/** Changes what `habit` keeps in its description. */
+export function change(habit: Habit, to: Partial<Pick<Habit, "times" | "per" | "at" | "icon" | "color">>) {
+  const description = describe({ ...habit, ...to });
+  return description === describe(habit) ? Promise.resolve() : nt.apply([{ op: "task.update", id: habit.id, description }]);
+}
+
+/** Sets when `habit` reminds, none for `undefined`, by the habits as they are then: at most `MOST_REMINDERS` have a
+ * time. */
+export async function setReminder(habit: string, at?: string) {
+  await read();
+  const now = state.habits.find((h) => h.id === habit);
+  if (!now) return;
+  if (at && !now.at && state.habits.filter((h) => h.at).length >= MOST_REMINDERS) throw new Error(say().remindFull);
+  await change(now, { at });
+}
 
 export async function removeHabit(habit: Habit) {
   // Not to be moved again from version 1.
   if (habit.from) await nt.storage.remove(`habit:${habit.from}`);
+  // Its notes stay: undoing the deletion brings it back with them.
   await nt.apply([{ op: "task.delete", id: habit.id }]);
+}
+
+/** A note on a day of a habit, by the habit's `key`, under a key each: two devices writing notes on different days don't
+ * overwrite each other. Kept apart from the check-ins, as a day not checked in can have one: why it was missed. */
+const noteKey = (key: string, date: string) => `note:${key}:${date}`;
+const noteKeys = async (key: string, month = "") => (await nt.storage.keys()).filter((k) => k.startsWith(noteKey(key, month)));
+
+/** The note of the habit of `key` on `date`, `""` for none. */
+export const note = async (key: string, date: string) => ((await nt.storage.get(noteKey(key, date))) as string | undefined) ?? "";
+
+/** The notes of the habit of `key` on the days starting `prefix` (`2026-12`, say, or all), by day. */
+export async function notes(key: string, prefix = ""): Promise<Map<string, string>> {
+  const keys = (await noteKeys(key, prefix)).sort();
+  const values = await Promise.all(keys.map((k) => nt.storage.get(k) as Promise<string | undefined>));
+  return new Map(keys.flatMap((k, i) => (values[i] ? [[k.slice(noteKey(key, "").length), values[i]] as const] : [])));
+}
+
+/** The longest note, as a few paragraphs, in characters as the actions' schema counts them. */
+export const NOTE_MAX = 500;
+
+/** Writes the note on `date` of the habit of `key`, none when `text` has nothing to say. */
+export function setNote(key: string, date: string, text: string) {
+  const note = [...text.trim()].slice(0, NOTE_MAX).join("");
+  return note ? nt.storage.set(noteKey(key, date), note) : nt.storage.remove(noteKey(key, date));
 }
 
 /** Version 1 kept a habit in `nt.storage` under `habit:<id>` and each check-in under `done:<id>:<date>`. */
@@ -181,7 +427,7 @@ export async function setUp() {
     const moved = state.habits.find((h) => h.from === old.key);
     const id = moved?.id ?? nt.id();
     // Version 1 took a name of control characters alone, as some chat apps copy emoji.
-    if (!moved) moves.push(create(id, folder, title(old.name) || say().untitled, { times: old.times, from: old.key }));
+    if (!moved) moves.push(create(id, folder, title(old.name) || say().untitled, { times: old.times, per: "week", icon: NEW_ICON, from: old.key }));
     const dates = keys.filter((k) => k.startsWith(`done:${old.key}:`)).map((k) => k.split(":")[2]);
     moves.push(...dates.filter((d) => !moved?.records.some((c) => c.done === d)).sort().map((d) => checkIn(id, d)));
   }
@@ -189,6 +435,18 @@ export async function setUp() {
   // Two devices making the folder at once: the second to reach the server has its change refused.
   const all = [...ops, ...moves];
   for (let i = 0; i < all.length; i += 1000) await nt.apply(all.slice(i, i + 1000));
+}
+
+/** When `habit` is next to remind of itself, in milliseconds since 1970, none without a time: today at its time when
+ * that is still to come and it is not met yet, else the next day; a weekly habit met this week waits for Monday. */
+export function nextReminder(habit: Habit, now = new Date()): number | undefined {
+  if (!habit.at) return undefined;
+  const [h, m] = habit.at.split(":").map(Number);
+  const at = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, m).getTime();
+  const weekMet = (d: Date) => habit.per === "week" && inWeek(habit, monday(d)) >= habit.times;
+  if (at(now) > now.getTime() && !met(habit, day(now)) && !weekMet(now)) return at(now);
+  const tomorrow = plus(now, 1);
+  return at(weekMet(now) && monday(tomorrow).getTime() === monday(now).getTime() ? plus(monday(now), 7) : tomorrow);
 }
 
 /** Draws again at midnight: today and the week move on with no data changing. */
