@@ -20,7 +20,7 @@ This repository is a NextTodo plugin. NextTodo is a to-do app built around what 
 | `npm run check` | Checks the package as NextTodo does on install; `npm run check -- --strict` also checks the rules, as the community list does |
 | `npm run dev` | Live preview: with Developer mode on in NextTodo's Settings → Plugins (web or desktop app), pages reload as files change |
 
-To try it, install `dist/plugin.zip` in NextTodo from Settings → Plugins → Add plugin → Install from file. After changing `plugin.json`, and on phones after any change, build and install from the file again.
+To try it, have the user install `dist/plugin.zip` once, from Settings → Plugins → Add plugin → Install from file in NextTodo. Then run `npm run dev` in the background, leave it running, and ask the user to turn on Developer mode at the bottom of Settings → Plugins (web or desktop app): from then on your changes show within seconds, with nothing to install. After changing `plugin.json`, and on phones after any change, build and install from the file again. If the status under the switch says something is wrong, see "Developer mode" in the guide.
 
 ## How a plugin runs
 
