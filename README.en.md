@@ -2,8 +2,11 @@
 
 [简体中文](README.md)
 
-Set how many days a week a habit is for, such as running on 3 days a week, or how many times a day, such as drinking water 8 times a day.
+Set how many days a week a habit is for, such as running on 3 days a week, or how many times a day, such as drinking water 8 times a day. Check in with a tap, see how many are met this week and for how long in a row, and write a note on any day; check-ins are kept as NextTodo completions and sync to all your devices.
 
+## How to use
+
+- Once installed, a Habits page is added: in the left column on a computer, and before Settings in the bottom bar on a phone. Tap New for your first habit.
 - At the top, how many habits are met this week and done today; below, a whole week, Monday to Sunday, today marked. Go back a week at a time to fill in days you forgot, and This week to come back.
 - Each habit has a card: its icon and name, how far it has come this week (or today) and how much is left, and a circle for each day of the week: tap to check in, tap again to undo. For several times a day, each tap adds one, the circle filling round as far as it has come, and a tap once there are enough starts over.
 - Each habit can have an icon and a color, as folders do.
@@ -12,8 +15,11 @@ Set how many days a week a habit is for, such as running on 3 days a week, or ho
 - In New, and Edit on a habit's page, set in a dialog its name, how many days a week or times a day (on two wheels), its icon and color, or delete it with its check-ins; in the apps, also set a time to be reminded while it is not yet met.
 - Check-ins are kept as NextTodo completions and sync to all your devices; habits stay out of your lists.
 - Agents such as Claude Code can list habits and notes, check in, fill in days, write notes, and change how often, when to be reminded, and the icon and color.
+- Reminders come from the apps, each device scheduling its own, for up to 20 habits: once a habit is met on one device, the others take back that day's reminder (that week's for a weekly habit) usually within a minute of syncing it, while NextTodo is open there; where it is not open, the reminder still comes.
 
-Reminders come from the apps, each device scheduling its own, for up to 20 habits: once a habit is met on one device, the others take back that day's reminder (that week's for a weekly habit) usually within a minute of syncing it, while NextTodo is open there; where it is not open, the reminder still comes.
+## Permissions
+
+- Notify (`notify`): in the apps, reminds you at the time set while a habit is not yet met.
 
 The design draws on [Habits Plus](https://github.com/Eizenyz/nexttodo-habits-plus) by [Eizenyz](https://github.com/Eizenyz). Thanks.
 

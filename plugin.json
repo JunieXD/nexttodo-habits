@@ -6,6 +6,7 @@
   "api": "1.2",
   "categories": ["habit"],
   "icon": "icon.svg",
+  "screenshots": ["screenshot.png"],
   "screens": ["phone", "computer"],
   "permissions": ["notify"],
   "pages": [{ "id": "week", "title": { "zh": "习惯打卡", "en": "Habits" }, "icon": "icon.svg", "file": "index.html" }],
