@@ -2,6 +2,7 @@
 // tap.
 import "./panel.css";
 import { count, day, drawAtMidnight, glyph, goal, inWeek, met, monday, progress, read, say, state, tap } from "./habits";
+import { putCardsSoon } from "./cards";
 
 const box = document.querySelector<HTMLElement>("#today")!;
 const label = document.querySelector<HTMLElement>("#label")!;
@@ -22,7 +23,7 @@ function draw() {
     let button = drawn.get(habit.id);
     if (!button) {
       button = document.createElement("button");
-      button.addEventListener("click", () => void tap(habit.id, day(new Date())));
+      button.addEventListener("click", () => void tap(habit.id, day(new Date())).then(putCardsSoon));
       drawn.set(habit.id, button);
     }
     // On a met one's colour, in the text's.

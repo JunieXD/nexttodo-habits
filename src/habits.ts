@@ -82,6 +82,15 @@ const TEXT = {
     emptySub: "设定每周几天或每天几次，做了就打卡",
     weekMet: (now: boolean) => (now ? "本周达标" : "这周达标"),
     todayDone: "今天完成",
+    noneToday: "今天没有要打卡的",
+    allDone: "今天的都打卡了",
+    cardToday: "今天的习惯",
+    cardLeft: (names: string[]) => `还差${names.join("、")}`,
+    cardWeek: "本周打卡",
+    weekFrom: (date: string) => `${date}起`,
+    weekOf: (name: string, n: number, of: number) => `${name} ${n}/${of} 天`,
+    comma: "，",
+    more: (n: number) => `另有 ${n} 个`,
     progress: ({ per, times }: Habit, done: number) => (per === "week" ? `本周 ${done}/${times} 天` : `今天 ${done}/${times} 次`),
     left: ({ per }: Habit, n: number) => (per === "week" ? `还差 ${n} 天` : `还差 ${n} 次`),
     met: "已达标",
@@ -151,6 +160,15 @@ const TEXT = {
     emptySub: "Set how many days a week or times a day, and check in when done",
     weekMet: (now: boolean) => (now ? "Met this week" : "Met that week"),
     todayDone: "Done today",
+    noneToday: "Nothing to check in today",
+    allDone: "All checked in today",
+    cardToday: "Today's habits",
+    cardLeft: (names: string[]) => `Left: ${names.join(", ")}`,
+    cardWeek: "This week",
+    weekFrom: (date: string) => `From ${date}`,
+    weekOf: (name: string, n: number, of: number) => `${name} ${n}/${of} days`,
+    comma: ", ",
+    more: (n: number) => `${n} more`,
     progress: ({ per, times }: Habit, done: number) => (per === "week" ? `This week ${done}/${times} days` : `Today ${done}/${times} times`),
     left: ({ per }: Habit, n: number) => (per === "week" ? `${n} ${n === 1 ? "day" : "days"} to go` : `${n} ${n === 1 ? "time" : "times"} to go`),
     met: "Met",
@@ -248,9 +266,11 @@ export function weekMet(habit: Habit, start: Date) {
   return week(start).every((d) => d < habit.since || d > today || met(habit, d));
 }
 
-/** Whether `habit` needs nothing more today: met today, or, of a weekly one, checked in today or met this week. */
-export const doneToday = (habit: Habit) =>
-  habit.per === "day" ? met(habit, day(new Date())) : count(habit, day(new Date())) > 0 || weekMet(habit, monday(new Date()));
+/** Whether `habit` was done today: met, or, of a weekly one, checked in. */
+export const doneToday = (habit: Habit) => met(habit, day(new Date()));
+
+/** Whether today is one of the days `habit` is to be done on, or was: not of a weekly one met this week on other days. */
+export const dueToday = (habit: Habit) => habit.per === "day" || doneToday(habit) || !weekMet(habit, monday(new Date()));
 
 /** On how many days `habit` was met, all told. */
 export const daysMet = (habit: Habit) => [...habit.counts.keys()].filter((d) => met(habit, d)).length;

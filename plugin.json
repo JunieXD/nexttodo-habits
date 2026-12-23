@@ -2,8 +2,8 @@
   "name": { "zh": "习惯打卡", "en": "Habits" },
   "description": { "zh": "为习惯设定每周或每天几次，打卡、写备注、按时提醒，查看完成情况", "en": "Set how many times a week or a day each habit is, check in, add notes, get reminders and see how it is going" },
   "author": { "name": "NextTodo" },
-  "version": "2.0.0",
-  "api": "1.2",
+  "version": "2.1.0",
+  "api": "1.5",
   "categories": ["habit"],
   "icon": "icon.svg",
   "screenshots": ["screenshot.png"],
@@ -13,6 +13,7 @@
   "panels": [{ "id": "today", "at": "next", "file": "panel.html" }],
   "dialogs": [{ "id": "edit", "file": "edit.html" }],
   "background": "background.html",
+  "cards": { "css": "cards.css" },
   "agent": {
     "about": {
       "zh": "习惯是每周要做几天、或每天要做几次的事，如每周跑步 3 天、每天喝水 8 次。做了就打卡：每周的习惯一天打卡一次，一周打卡的天数够了就是这周达标；每天的习惯一天可以打卡几次，次数够了就是这天达标。每天可以写一条备注，没打卡的日子也可以，比如没做的原因。",

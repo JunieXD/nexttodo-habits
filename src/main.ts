@@ -7,6 +7,7 @@ import {
   daysInARow,
   daysMet,
   doneToday,
+  dueToday,
   drawAtMidnight,
   glyph,
   goal,
@@ -27,6 +28,7 @@ import {
   week,
   weekMet,
 } from "./habits";
+import { putCardsSoon } from "./cards";
 
 const $ = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 type Field = HTMLElement & { value: string };
@@ -159,6 +161,12 @@ function tile() {
       of.textContent = `/${total}`;
       value.replaceChildren(String(n), of);
       fill.style.width = `${total ? Math.round((n / total) * 100) : 0}%`;
+    },
+    /** With no total to speak of, `said` alone. */
+    none(said: string) {
+      label.textContent = said;
+      value.replaceChildren();
+      fill.style.width = "0%";
     },
   };
 }
@@ -295,7 +303,9 @@ async function drawList(n: number) {
   // Of those that counted by the week's end: one made since doesn't count, nor is it met then.
   const counted = habits.filter((h) => h.since <= dates[6]);
   weekTile.set(t.weekMet(back === 0), counted.filter((h) => weekMet(h, start)).length, counted.length);
-  todayTile.set(t.todayDone, habits.filter(doneToday).length, habits.length);
+  const due = habits.filter(dueToday);
+  if (due.length) todayTile.set(t.todayDone, due.filter(doneToday).length, due.length);
+  else todayTile.none(t.noneToday);
 
   weekdays.replaceChildren(
     ...dates.map((d, i) => {
@@ -363,7 +373,7 @@ function cell(habit: Habit, date: string, said: string, today: string, nowShares
   button.setAttribute("aria-label", of > 1 ? `${said} ${n}/${of}` : said);
   button.setAttribute("aria-pressed", String(on));
   button.append(mark(on ? icon("check", 18) : n ? String(n) : "", n / of, date === today, shares.get(key)));
-  button.addEventListener("click", () => void tap(habit.id, date).catch(told));
+  button.addEventListener("click", () => void tap(habit.id, date).then(putCardsSoon, told));
   return button;
 }
 
@@ -572,8 +582,8 @@ editButton.addEventListener("click", () => void edit(state.habits.find((h) => h.
 closeButton.addEventListener("click", () => toggle(chosen!));
 monthEarlier.addEventListener("click", () => moveMonth(-1));
 monthLater.addEventListener("click", () => moveMonth(1));
-countStepper.addEventListener("change", () => void setCount(chosen!, date, Number(countStepper.value)).catch(told));
-checkButton.addEventListener("click", () => void tap(chosen!, date).catch(told));
+countStepper.addEventListener("change", () => void setCount(chosen!, date, Number(countStepper.value)).then(putCardsSoon, told));
+checkButton.addEventListener("click", () => void tap(chosen!, date).then(putCardsSoon, told));
 noteInput.addEventListener("input", noteButtons);
 noteInput.addEventListener("change", keepNote);
 noteSave.addEventListener("click", keepNote);

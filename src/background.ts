@@ -1,4 +1,5 @@
-// Runs while NextTodo is open: moves version 1's habits, reminds of habits, and does for agents what the page does.
+// Runs while NextTodo is open: moves version 1's habits, reminds of habits, keeps the cards as the habits are, and does for
+// agents what the page does.
 import type { FolderColor, FolderIcon } from "@nexttodo/plugin";
 import {
   type Habit,
@@ -28,6 +29,7 @@ import {
   streak,
   title,
 } from "./habits";
+import { later, putCards } from "./cards";
 
 /** While version 1's habits move in, `true`; what stopped them, should something; then `false`. */
 let moving: unknown = true;
@@ -169,19 +171,17 @@ async function remind() {
   }
 }
 
-/** Writing too fast, or while an agent's action that changes nothing runs: what is left waits for the next round,
- * which starts again from what waits. */
-const later = (e: unknown) => {
-  const { name, code } = e as { name?: string; code?: string };
-  if (name !== "NtError" || (code !== "too_fast" && code !== "forbidden")) throw e;
+const tend = () => {
+  void remind().catch(later);
+  void putCards().catch(later);
 };
 
 setUp().then(
   () => {
     moving = false;
     // Check-ins come from the page, the panel, agents and other devices, none of which the background hears of.
-    void remind().catch(later);
-    setInterval(() => void remind().catch(later), 60_000);
+    tend();
+    setInterval(tend, 60_000);
   },
   (e: unknown) => {
     moving = e;
