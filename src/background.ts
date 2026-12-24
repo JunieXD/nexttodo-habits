@@ -29,7 +29,7 @@ import {
   streak,
   title,
 } from "./habits";
-import { later, putCards } from "./cards";
+import { later, putCards, tapped } from "./cards";
 
 /** While version 1's habits move in, `true`; what stopped them, should something; then `false`. */
 let moving: unknown = true;
@@ -176,7 +176,8 @@ const tend = () => {
   void putCards().catch(later);
 };
 
-setUp().then(
+const ready = setUp();
+ready.then(
   () => {
     moving = false;
     // Check-ins come from the page, the panel, agents and other devices, none of which the background hears of.
@@ -188,3 +189,8 @@ setUp().then(
     throw e;
   },
 );
+
+// The buttons on today's card, in phones' widgets and the computer's panel; and those widgets' cards out of date with the
+// app closed.
+nt.on("card.action", ({ action }) => ready.then(() => tapped(action)).catch(later));
+nt.on("card.refresh", () => ready.then(putCards).catch(later));

@@ -1,18 +1,34 @@
-// The cards for the widgets, the computer's panel and other plugins' pages: today's habits, and the week's check-ins.
+// The cards for the widgets, the computer's panel and other plugins' pages: today's habits, to check in with, and the week's
+// check-ins.
 import type { Card } from "@nexttodo/plugin";
-import { type Habit, count, day, doneToday, dueToday, inWeek, met, monday, progress, read, say, state, week, weekMet } from "./habits";
+import { type Habit, count, day, doneToday, dueToday, goal, inWeek, met, monday, progress, read, recount, say, state, week, weekMet } from "./habits";
 
-/** How many habits the week's card has a row for: as many as a widget has room for, and well within a card's 4 KB. */
+/** How many habits today's card has a button for, and the week's a row: as many as a widget has room for, and well within a
+ * card's 4 KB. */
+const BUTTONS = 12;
 const ROWS = 8;
+/** How much of a habit's name a button has room for. */
+const NAME = 16;
 /** How long a card's text may be. */
 const TEXT = 200;
-const cut = (s: string) => ([...s].length > TEXT ? `${[...s].slice(0, TEXT - 1).join("")}…` : s);
+const cut = (s: string, to: number) => ([...s].length > to ? `${[...s].slice(0, to - 1).join("")}…` : s);
 
-const escaped = (s: string) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]!);
+const escaped = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 const monthDay = (date: Date) => new Intl.DateTimeFormat(nt.context.language === "zh" ? "zh-CN" : "en-US", { month: "short", day: "numeric" }).format(date);
 
-/** Today's: how many are done of those there are to do, and which are left. It says the day it is of: with no app open, it
- * stays as it was. */
+/** A habit's button on today's card: says what a tap on it is to do as it shows, one more check-in or none any more, for a
+ * second tap before the card is drawn anew not to take the first one back. */
+function button(h: Habit, today: string) {
+  const t = say();
+  const [n, of, on] = [count(h, today), goal(h), met(h, today)];
+  const name = escaped(cut(h.name, NAME));
+  const how = on ? t.checkedIn : n ? t.checkedSome(n, of) : t.missed;
+  const far = h.per === "week" || of > 1 ? `<small>${progress(h)}/${h.times}</small>` : "";
+  return `<span data-action="${on ? "clear" : "check"} ${h.id}" aria-label="${name}${t.comma}${how}"${on ? ' class="on"' : ""}><i${n && !on ? ` style="--part:${Math.round((n / of) * 100)}%"` : ""}></i><b>${name}</b>${far}</span>`;
+}
+
+/** Today's: a button for each habit there is to do, or was, and how many are done. It says the day it is of: where nothing
+ * runs to bring it up to date, it stays as it was. */
 function today(): Card {
   const t = say();
   const now = new Date();
@@ -20,10 +36,13 @@ function today(): Card {
   const left = due.filter((h) => !doneToday(h));
   const done = due.length - left.length;
   const text = !due.length ? t.noneToday : left.length ? t.cardLeft(left.map((h) => (h.per === "day" && h.times > 1 ? `${h.name} ${progress(h)}/${h.times}` : h.name))) : t.allDone;
+  const shown = due.length > BUTTONS ? [...left, ...due.filter(doneToday)].slice(0, BUTTONS) : due;
+  const head = `<div class="top"><b>${t.cardToday}</b><small>${monthDay(now)}</small>${due.length ? `<span>${done}/${due.length}</span>` : ""}</div>`;
   return {
     title: t.cardToday,
-    text: cut(`${monthDay(now)} · ${text}`),
+    text: cut(`${monthDay(now)} · ${text}`, TEXT),
     ...(due.length > 0 && { value: `${done}/${due.length}`, progress: done / due.length }),
+    html: `<div class="today">${head}${shown.length ? `<div class="buttons" style="--n:${shown.length}">${shown.map((h) => button(h, day(now))).join("")}</div>` : `<small>${t.noneToday}</small>`}</div>`,
   };
 }
 
@@ -45,7 +64,7 @@ function thisWeek(): Card {
   return {
     title: t.cardWeek,
     value: `${done}/${state.habits.length}`,
-    text: cut(`${t.weekFrom(monthDay(start))} · ${state.habits.map((h) => t.weekOf(h.name, inWeek(h, start), h.per === "week" ? h.times : 7)).join(t.comma)}`),
+    text: cut(`${t.weekFrom(monthDay(start))} · ${state.habits.map((h) => t.weekOf(h.name, inWeek(h, start), h.per === "week" ? h.times : 7)).join(t.comma)}`, TEXT),
     progress: done / state.habits.length,
     html: `<div class="habits">${head}${rows}${more ? `<small class="more">${t.more(more)}</small>` : ""}</div>`,
   };
@@ -56,17 +75,25 @@ function thisWeek(): Card {
 const MADE = "cards";
 type Made = { day: string; of: string };
 
-/** Puts the cards as they are now, should what they are made of have changed; none without habits. */
-export async function putCards() {
+async function put() {
   await read();
   const now = day(new Date());
   const dates = week(monday(new Date()));
-  const of = JSON.stringify(state.habits.map((h) => [h.name, h.times, h.per, h.since, ...dates.map((d) => count(h, d))]));
+  const of = JSON.stringify(state.habits.map((h) => [h.id, h.name, h.times, h.per, h.since, ...dates.map((d) => count(h, d))]));
   const made = (await nt.storage.get(MADE)) as Made | undefined;
   if (made && (made.day > now || (made.day === now && made.of === of))) return;
   if (!made && !state.habits.length) return;
   await nt.cards.set(state.habits.length ? { today: today(), week: thisWeek() } : { today: null, week: null });
   await nt.storage.set(MADE, { day: now, of } satisfies Made);
+}
+
+let putting: Promise<unknown> = Promise.resolve();
+
+/** Puts the cards as they are now, should what they are made of have changed, one after another; none without habits. */
+export function putCards() {
+  const done = putting.then(put);
+  putting = done.catch(() => undefined);
+  return done;
 }
 
 /** Writing too fast, or while an agent's action that changes nothing runs: what is left waits for the next round. */
@@ -81,4 +108,12 @@ let soon: ReturnType<typeof setTimeout> | undefined;
 export function putCardsSoon() {
   clearTimeout(soon);
   soon = setTimeout(() => void putCards().catch(later), 1000);
+}
+
+/** Does as the button of today's card says that was tapped, `action`, and puts the cards as they are then. */
+export async function tapped(action: string) {
+  const [what, habit] = action.split(" ");
+  const today = day(new Date());
+  await recount(habit, today, (h) => (what === "clear" ? 0 : count(h, today) + (met(h, today) ? 0 : 1)));
+  await putCards();
 }

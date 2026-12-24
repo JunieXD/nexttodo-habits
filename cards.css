@@ -1,16 +1,52 @@
+.today { display: flex; flex-direction: column; gap: 8px; height: 100%; }
+.top { flex: none; display: flex; align-items: baseline; gap: 6px; line-height: 1.4; white-space: nowrap; }
+.top b { font-weight: 600; }
+.today small { color: var(--nt-text-variant); }
+.top span { margin-left: auto; color: var(--nt-primary); font-weight: 600; font-variant-numeric: tabular-nums; }
+/* As many whole rows as there is room for, a pixel over at most: exact, the rounding could take one off. */
+.buttons { --row: max(34px, 2.4em); --head: 1.4em; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 118px), 1fr)); grid-auto-rows: var(--row); gap: 6px; max-height: calc(round(down, 100% - var(--head) - 1px, var(--row) + 6px) - 6px); overflow: hidden; }
+.buttons span { display: flex; align-items: center; gap: 7px; min-width: 0; padding: 0 10px 0 8px; border-radius: var(--nt-radius-button, 10px); background: var(--nt-surface-container); }
+.buttons b { flex: 1; overflow: hidden; font-weight: 500; white-space: nowrap; text-overflow: ellipsis; }
+.buttons small { flex: none; font-variant-numeric: tabular-nums; }
+.buttons i { box-sizing: border-box; flex: none; width: 18px; height: 18px; border: 2px solid var(--nt-outline); border-radius: 50%; }
+.buttons i[style] { border-color: var(--nt-primary); background: conic-gradient(var(--nt-primary) var(--part), transparent 0); }
+.buttons .on { color: var(--nt-on-selection); background: var(--nt-selection); }
+.buttons .on small { color: inherit; }
+.buttons .on i { position: relative; border-color: var(--nt-primary); background: var(--nt-primary); }
+.buttons .on i::after { content: ""; position: absolute; left: 4px; top: 1px; width: 4px; height: 8px; border-width: 0 2px 2px 0; border-style: solid; border-color: var(--nt-on-primary); transform: rotate(45deg); }
+/* In a widget with room for fewer than all `--n`, those left come first; else each stays in its place, to be tapped again. The
+   rows as text somewhat larger than usual has them. */
+.buttons { --cols: 1; --rows: 99; }
+.buttons .on { order: clamp(0, var(--n) - var(--cols) * var(--rows), 1); }
+@media (min-width: 270px) { .buttons { --cols: 2; } }
+@media (min-width: 394px) { .buttons { --cols: 3; } }
+@media (max-height: 380px) { .buttons { --rows: 6; } }
+@media (max-height: 332px) { .buttons { --rows: 5; } }
+@media (max-height: 285px) { .buttons { --rows: 4; } }
+@media (max-height: 238px) { .buttons { --rows: 3; } }
+@media (max-height: 190px) { .buttons { --rows: 2; } }
+/* A row of the home screen high: the buttons alone. */
+@media (max-height: 126px) {
+  .today { justify-content: center; }
+  .top { display: none; }
+  .buttons { --head: -8px; }
+}
+@media (max-height: 111px) { .buttons { --rows: 1; } }
+
 .habits { display: flex; flex-direction: column; justify-content: center; gap: 7px; height: 100%; }
 .row { display: grid; grid-template-columns: minmax(0, 1fr) repeat(7, 14px); align-items: center; justify-items: center; gap: 5px; }
 .row span { justify-self: stretch; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .head { color: var(--nt-text-variant); font-size: 0.85em; }
 .head span { color: var(--nt-text); font-weight: 600; }
 .head b { color: var(--nt-primary); }
-i { box-sizing: border-box; width: 12px; height: 12px; border: 1.5px solid var(--nt-outline-variant); border-radius: 50%; }
-.on { border-color: var(--nt-primary); background: var(--nt-primary); }
-.part { border-color: var(--nt-primary); }
-.off { opacity: 0.45; }
+.row i { box-sizing: border-box; width: 12px; height: 12px; border: 1.5px solid var(--nt-outline-variant); border-radius: 50%; }
+.row .on { border-color: var(--nt-primary); background: var(--nt-primary); }
+.row .part { border-color: var(--nt-primary); }
+.row .off { opacity: 0.45; }
 .more { color: var(--nt-text-variant); }
 @container (max-width: 190px) {
+  .top small { display: none; }
   .row { grid-template-columns: minmax(0, 1fr) repeat(7, 9px); gap: 3px; }
   .head small, .head b { font-size: 0.75em; }
-  i { width: 8px; height: 8px; }
+  .row i { width: 8px; height: 8px; }
 }

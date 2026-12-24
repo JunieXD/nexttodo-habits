@@ -2,7 +2,7 @@
   "name": { "zh": "习惯打卡", "en": "Habits" },
   "description": { "zh": "为习惯设定每周或每天几次，打卡、写备注、按时提醒，查看完成情况", "en": "Set how many times a week or a day each habit is, check in, add notes, get reminders and see how it is going" },
   "author": { "name": "NextTodo" },
-  "version": "2.1.0",
+  "version": "2.2.0",
   "api": "1.5",
   "categories": ["habit"],
   "icon": "icon.svg",
