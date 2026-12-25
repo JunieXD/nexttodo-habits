@@ -20,14 +20,15 @@ const monthDay = (date: Date) => new Intl.DateTimeFormat(nt.context.language ===
  * second tap before the card is drawn anew not to take the first one back. */
 function button(h: Habit, today: string) {
   const t = say();
-  const [n, of, on] = [count(h, today), goal(h), met(h, today)];
+  const [n, of, on, due] = [count(h, today), goal(h), met(h, today), dueToday(h)];
   const name = escaped(cut(h.name, NAME));
-  const how = on ? t.checkedIn : n ? t.checkedSome(n, of) : t.missed;
+  const how = on ? t.checkedIn : !due ? t.weekMet(true) : n ? t.checkedSome(n, of) : t.missed;
   const far = h.per === "week" || of > 1 ? `<small>${progress(h)}/${h.times}</small>` : "";
-  return `<span data-action="${on ? "clear" : "check"} ${h.id}" aria-label="${name}${t.comma}${how}"${on ? ' class="on"' : ""}><i${n && !on ? ` style="--part:${Math.round((n / of) * 100)}%"` : ""}></i><b>${name}</b>${far}</span>`;
+  return `<span data-action="${on ? "clear" : "check"} ${h.id}" aria-label="${name}${t.comma}${how}"${on ? ' class="on"' : due ? "" : ' class="more"'}><i${n && !on ? ` style="--part:${Math.round((n / of) * 100)}%"` : ""}></i><b>${name}</b>${far}</span>`;
 }
 
-/** Today's: a button for each habit there is to do, or was, and how many are done. It says the day it is of: where nothing
+/** Today's: a button for each habit there is to do, or was, and how many are done; last, those of a week met on other days
+ * already, to be done once more. It says the day it is of: where nothing
  * runs to bring it up to date, it stays as it was. */
 function today(): Card {
   const t = say();
@@ -36,7 +37,8 @@ function today(): Card {
   const left = due.filter((h) => !doneToday(h));
   const done = due.length - left.length;
   const text = !due.length ? t.noneToday : left.length ? t.cardLeft(left.map((h) => (h.per === "day" && h.times > 1 ? `${h.name} ${progress(h)}/${h.times}` : h.name))) : t.allDone;
-  const shown = due.length > BUTTONS ? [...left, ...due.filter(doneToday)].slice(0, BUTTONS) : due;
+  const more = state.habits.filter((h) => !dueToday(h));
+  const shown = [...(due.length > BUTTONS ? [...left, ...due.filter(doneToday)] : due), ...more].slice(0, BUTTONS);
   const head = `<div class="top"><b>${t.cardToday}</b><small>${monthDay(now)}</small>${due.length ? `<span>${done}/${due.length}</span>` : ""}</div>`;
   return {
     title: t.cardToday,
@@ -79,7 +81,7 @@ async function put() {
   await read();
   const now = day(new Date());
   const dates = week(monday(new Date()));
-  const of = JSON.stringify(state.habits.map((h) => [h.id, h.name, h.times, h.per, h.since, ...dates.map((d) => count(h, d))]));
+  const of = JSON.stringify(state.habits.map((h) => [h.id, h.name, h.times, h.per, h.since, dueToday(h), ...dates.map((d) => count(h, d))]));
   const made = (await nt.storage.get(MADE)) as Made | undefined;
   if (made && (made.day > now || (made.day === now && made.of === of))) return;
   if (!made && !state.habits.length) return;

@@ -12,6 +12,7 @@
 .buttons i[style] { border-color: var(--nt-primary); background: conic-gradient(var(--nt-primary) var(--part), transparent 0); }
 .buttons .on { color: var(--nt-on-selection); background: var(--nt-selection); }
 .buttons .on small { color: inherit; }
+.buttons .more { order: 2; color: var(--nt-text-variant); }
 .buttons .on i { position: relative; border-color: var(--nt-primary); background: var(--nt-primary); }
 .buttons .on i::after { content: ""; position: absolute; left: 4px; top: 1px; width: 4px; height: 8px; border-width: 0 2px 2px 0; border-style: solid; border-color: var(--nt-on-primary); transform: rotate(45deg); }
 /* In a widget with room for fewer than all `--n`, those left come first; else each stays in its place, to be tapped again. The
