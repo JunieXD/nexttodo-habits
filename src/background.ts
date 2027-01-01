@@ -209,5 +209,5 @@ ready.then(
 
 // The buttons on today's card, in phones' widgets and the computer's panel; and those widgets' cards out of date with the
 // app closed.
-nt.on("card.action", ({ action }) => ready.then(() => tapped(action)).catch(later));
+nt.on("card.action", ({ action, item }: { action: string; item?: string }) => ready.then(() => tapped(action, item)).catch(later));
 nt.on("card.refresh", () => ready.then(putCards).catch(later));

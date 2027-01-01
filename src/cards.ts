@@ -1,7 +1,7 @@
 // The cards for the widgets, the computer's panel and other plugins' pages: today's habits, to check in with, and the week's
 // check-ins.
 import type { Card } from "@nexttodo/plugin";
-import { type Habit, count, day, doneToday, dueToday, goal, inWeek, inWeekOf, isFor, met, monday, progress, read, recount, say, state, week, weekMet } from "./habits";
+import { type Habit, count, day, doneToday, dueToday, goal, inWeek, inWeekOf, isFor, met, monday, progress, read, recount, say, state, streak, week, weekMet } from "./habits";
 
 /** How many habits today's card has a button for, and the week's a row: as many as a widget has room for, and well within a
  * card's 4 KB. */
@@ -27,6 +27,17 @@ function button(h: Habit, today: string) {
   return `<span data-action="${on ? "clear" : "check"} ${h.id}" aria-label="${name}${t.comma}${how}"${on ? ' class="on"' : due ? "" : ' class="more"'}><i${n && !on ? ` style="--part:${Math.round((n / of) * 100)}%"` : ""}></i><b>${name}</b>${far}</span>`;
 }
 
+/** What a phone's widget lists of today's card, a row a habit to do today, or done, to tick off: since API 1.13, newer than this plugin asks for. */
+const LISTED = 40;
+const row = (h: Habit) => ({
+  id: h.id,
+  title: cut(h.name, 100),
+  done: doneToday(h),
+  open: "week",
+  ...((h.per === "week" || h.times > 1) && { value: `${progress(h)}/${h.times}` }),
+  ...(streak(h) > 1 && { text: say().inARow(h, streak(h)) }),
+});
+
 /** Today's: a button for each habit there is to do, or was, and how many are done; last, those of a week met on other days
  * already, to be done once more. It says the day it is of: where nothing
  * runs to bring it up to date, it stays as it was. */
@@ -45,7 +56,8 @@ function today(): Card {
     text: cut(`${monthDay(now)} · ${text}`, TEXT),
     ...(due.length > 0 && { value: `${done}/${due.length}`, progress: done / due.length }),
     html: `<div class="today">${head}${shown.length ? `<div class="buttons" style="--n:${shown.length}">${shown.map((h) => button(h, day(now))).join("")}</div>` : `<small>${t.noneToday}</small>`}</div>`,
-  };
+    rows: due.slice(0, LISTED).map(row),
+  } as Card;
 }
 
 /** The week's: a row a habit, a dot a day. */
@@ -82,7 +94,7 @@ async function put() {
   await read();
   const now = day(new Date());
   const dates = week(monday(new Date()));
-  const of = JSON.stringify(state.habits.map((h) => [h.id, h.name, h.times, h.per, h.since, dueToday(h), ...dates.map((d) => [count(h, d), isFor(h, d)])]));
+  const of = JSON.stringify(state.habits.map((h) => [h.id, h.name, h.times, h.per, h.since, dueToday(h), streak(h), ...dates.map((d) => [count(h, d), isFor(h, d)])]));
   const made = (await nt.storage.get(MADE)) as Made | undefined;
   if (made && (made.day > now || (made.day === now && made.of === of))) return;
   if (!made && !state.habits.length) return;
@@ -113,10 +125,10 @@ export function putCardsSoon() {
   soon = setTimeout(() => void putCards().catch(later), 1000);
 }
 
-/** Does as the button of today's card says that was tapped, `action`, and puts the cards as they are then. */
-export async function tapped(action: string) {
-  const [what, habit] = action.split(" ");
+/** Does as the button of today's card says that was tapped, `action`, or the circle of its row of habit `item`, and puts the cards as they are then. */
+export async function tapped(action: string, item?: string) {
+  const [what, habit = item!] = action.split(" ");
   const today = day(new Date());
-  await recount(habit, today, (h) => (what === "clear" ? 0 : count(h, today) + (met(h, today) ? 0 : 1)));
+  await recount(habit, today, (h) => (what === "check" ? count(h, today) + (met(h, today) ? 0 : 1) : 0));
   await putCards();
 }

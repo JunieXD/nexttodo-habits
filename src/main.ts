@@ -182,7 +182,22 @@ const monthDay = (date: string) => new Intl.DateTimeFormat(locale(), { month: "s
 
 async function load() {
   await read();
+  openOn();
+  // Not among them, it is gone.
+  asked = undefined;
   await draw();
+}
+
+/** The context as last heard. */
+let heard: { item?: string } = nt.context;
+/** The habit the page was opened on, from a phone's widget, till it is shown: another picked since stays. */
+let asked = heard.item;
+
+/** Shows it, once the habits are read. */
+function openOn() {
+  if (!asked || !state.habits.some((h) => h.id === asked)) return;
+  show(asked);
+  asked = undefined;
 }
 
 /** The latest drawing: one that finishes after a later one started leaves the page as that draws it. */
@@ -674,7 +689,13 @@ void nt.device.storage.get("width").then((w) => {
   widen(w);
 }, told);
 nt.on("data", () => void load());
-nt.on("context", () => void draw());
+nt.on("context", (now: { item?: string }) => {
+  // The same again as it is opened again, on the same one maybe; else something of it changed, the theme say.
+  if (now.item !== heard.item || JSON.stringify(now) === JSON.stringify(heard)) asked = now.item;
+  heard = now;
+  openOn();
+  void draw();
+});
 // Nothing here goes sideways. Since API 1.13, newer than this plugin asks for.
 (nt.ui as { sidebarSwipe?(on: boolean): void }).sidebarSwipe?.(true);
 void load();
