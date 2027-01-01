@@ -675,4 +675,6 @@ void nt.device.storage.get("width").then((w) => {
 }, told);
 nt.on("data", () => void load());
 nt.on("context", () => void draw());
+// Nothing here goes sideways. Since API 1.13, newer than this plugin asks for.
+(nt.ui as { sidebarSwipe?(on: boolean): void }).sidebarSwipe?.(true);
 void load();
