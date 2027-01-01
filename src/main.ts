@@ -11,6 +11,8 @@ import {
   drawAtMidnight,
   glyph,
   goal,
+  inWeekOf,
+  isFor,
   met,
   monday,
   monthMet,
@@ -127,12 +129,13 @@ function badge(habit: Habit, size: number) {
 }
 
 /** A day's mark, `inside` it: a ring as far round as the day was checked in on of what it needs (`share`), going round
- * from `was` as it was drawn before; filled once met. */
-function mark(inside: string | Node, share: number, today: boolean, was = share) {
+ * from `was` as it was drawn before; filled once met; none on a day the habit isn't for (`rest`) with no check-in. */
+function mark(inside: string | Node, share: number, today: boolean, was = share, rest = false) {
   const dot = span("dot", "");
   dot.classList.toggle("on", share >= 1);
   dot.classList.toggle("part", share > 0 && share < 1);
   dot.classList.toggle("today", today);
+  dot.classList.toggle("rest", rest && !share);
   dot.classList.toggle("pop", share >= 1 && was < 1);
   dot.innerHTML = `<svg viewBox="0 0 32 32" aria-hidden="true"><circle class="track" cx="16" cy="16" r="14.5"/><circle class="arc" cx="16" cy="16" r="14.5"/></svg>`;
   const arc = dot.querySelector<SVGCircleElement>(".arc")!;
@@ -300,8 +303,8 @@ async function drawList(n: number) {
     return list.replaceChildren(box);
   }
 
-  // Of those that counted by the week's end: one made since doesn't count, nor is it met then.
-  const counted = habits.filter((h) => h.since <= dates[6]);
+  // Of those the week has a day for: one made since has none, nor is it met then.
+  const counted = habits.filter((h) => inWeekOf(h, start));
   weekTile.set(t.weekMet(back === 0), counted.filter((h) => weekMet(h, start)).length, counted.length);
   const due = habits.filter(dueToday);
   if (due.length) todayTile.set(t.todayDone, due.filter(doneToday).length, due.length);
@@ -349,9 +352,10 @@ function card(habit: Habit, dates: string[], said: string[], today: string, nowS
   top.dataset.key = `open:${habit.id}`;
   top.setAttribute("aria-expanded", String(habit.id === chosen));
   const done = progress(habit);
+  const off = habit.per === "day" && !done && !isFor(habit, today);
   const names = span("names", "");
-  names.append(span("name", habit.name), span("progress", t.progress(habit, done)));
-  const left = done >= habit.times ? span("left met", t.met) : span("left", t.left(habit, habit.times - done));
+  names.append(span("name", habit.name), span("progress", off ? t.target(habit) : t.progress(habit, done)));
+  const left = done >= habit.times ? span("left met", t.met) : span("left", off ? t.notToday : t.left(habit, habit.times - done));
   if (done >= habit.times) left.prepend(icon("circle-check", 16));
   top.append(badge(habit, 22), names, left);
   top.addEventListener("click", () => toggle(habit.id));
@@ -363,16 +367,16 @@ function card(habit: Habit, dates: string[], said: string[], today: string, nowS
 
 /** A day of `habit` to check in on: met, part of the way, or not; not after today. */
 function cell(habit: Habit, date: string, said: string, today: string, nowShares: Map<string, number>) {
-  const [n, of, on] = [count(habit, date), goal(habit), met(habit, date)];
+  const [n, of, on, rest] = [count(habit, date), goal(habit), met(habit, date), !isFor(habit, date)];
   const key = `${habit.id}:${date}`;
   nowShares.set(key, n / of);
   const button = document.createElement("button");
   button.className = "cell";
   button.dataset.key = key;
   button.disabled = date > today;
-  button.setAttribute("aria-label", of > 1 ? `${said} ${n}/${of}` : said);
+  button.setAttribute("aria-label", rest && !n ? `${said}${say().comma}${say().notThen}` : of > 1 ? `${said} ${n}/${of}` : said);
   button.setAttribute("aria-pressed", String(on));
-  button.append(mark(on ? icon("check", 18) : n ? String(n) : "", n / of, date === today, shares.get(key)));
+  button.append(mark(on ? icon("check", 18) : n ? String(n) : "", n / of, date === today, shares.get(key), rest));
   button.addEventListener("click", () => void tap(habit.id, date).then(putCardsSoon, told));
   return button;
 }
@@ -450,7 +454,7 @@ async function drawHabit(habit: Habit, n: number) {
     button.setAttribute("aria-pressed", String(d === shownDate));
     const was = Number(button.dataset.share ?? share);
     button.dataset.share = String(share);
-    button.replaceChildren(mark(String(Number(d.slice(8))), share, d === today, was));
+    button.replaceChildren(mark(String(Number(d.slice(8))), share, d === today, was, !isFor(habit, d)));
   }
 
   dayLabel.textContent = label;

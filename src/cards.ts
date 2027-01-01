@@ -1,7 +1,7 @@
 // The cards for the widgets, the computer's panel and other plugins' pages: today's habits, to check in with, and the week's
 // check-ins.
 import type { Card } from "@nexttodo/plugin";
-import { type Habit, count, day, doneToday, dueToday, goal, inWeek, met, monday, progress, read, recount, say, state, week, weekMet } from "./habits";
+import { type Habit, count, day, doneToday, dueToday, goal, inWeek, inWeekOf, isFor, met, monday, progress, read, recount, say, state, week, weekMet } from "./habits";
 
 /** How many habits today's card has a button for, and the week's a row: as many as a widget has room for, and well within a
  * card's 4 KB. */
@@ -37,7 +37,7 @@ function today(): Card {
   const left = due.filter((h) => !doneToday(h));
   const done = due.length - left.length;
   const text = !due.length ? t.noneToday : left.length ? t.cardLeft(left.map((h) => (h.per === "day" && h.times > 1 ? `${h.name} ${progress(h)}/${h.times}` : h.name))) : t.allDone;
-  const more = state.habits.filter((h) => !dueToday(h));
+  const more = state.habits.filter((h) => h.per === "week" && !dueToday(h));
   const shown = [...(due.length > BUTTONS ? [...left, ...due.filter(doneToday)] : due), ...more].slice(0, BUTTONS);
   const head = `<div class="top"><b>${t.cardToday}</b><small>${monthDay(now)}</small>${due.length ? `<span>${done}/${due.length}</span>` : ""}</div>`;
   return {
@@ -55,19 +55,20 @@ function thisWeek(): Card {
   const start = monday(new Date());
   const dates = week(start);
   const dot = (h: Habit, d: string) => {
-    const of = met(h, d) ? "on" : count(h, d) > 0 ? "part" : d > now || d < h.since ? "off" : "";
+    const of = met(h, d) ? "on" : count(h, d) > 0 ? "part" : d > now || d < h.since || !isFor(h, d) ? "off" : "";
     return `<i${of && ` class="${of}"`}></i>`;
   };
   const shown = state.habits.slice(0, ROWS);
   const rows = shown.map((h) => `<div class="row"><span>${escaped(h.name)}</span>${dates.map((d) => dot(h, d)).join("")}</div>`).join("");
   const more = state.habits.length - shown.length;
   const head = `<div class="row head"><span>${escaped(t.cardWeek)}</span>${t.days.map((d, i) => (dates[i] === now ? `<b>${d}</b>` : `<small>${d}</small>`)).join("")}</div>`;
-  const done = state.habits.filter((h) => weekMet(h, start)).length;
+  const counted = state.habits.filter((h) => inWeekOf(h, start));
+  const done = counted.filter((h) => weekMet(h, start)).length;
   return {
     title: t.cardWeek,
-    value: `${done}/${state.habits.length}`,
-    text: cut(`${t.weekFrom(monthDay(start))} · ${state.habits.map((h) => t.weekOf(h.name, inWeek(h, start), h.per === "week" ? h.times : 7)).join(t.comma)}`, TEXT),
-    progress: done / state.habits.length,
+    value: `${done}/${counted.length}`,
+    text: cut(`${t.weekFrom(monthDay(start))} · ${state.habits.map((h) => t.weekOf(h.name, inWeek(h, start), h.per === "week" ? h.times : dates.filter((d) => isFor(h, d) || met(h, d)).length)).join(t.comma)}`, TEXT),
+    progress: counted.length ? done / counted.length : 0,
     html: `<div class="habits">${head}${rows}${more ? `<small class="more">${t.more(more)}</small>` : ""}</div>`,
   };
 }
@@ -81,7 +82,7 @@ async function put() {
   await read();
   const now = day(new Date());
   const dates = week(monday(new Date()));
-  const of = JSON.stringify(state.habits.map((h) => [h.id, h.name, h.times, h.per, h.since, dueToday(h), ...dates.map((d) => count(h, d))]));
+  const of = JSON.stringify(state.habits.map((h) => [h.id, h.name, h.times, h.per, h.since, dueToday(h), ...dates.map((d) => [count(h, d), isFor(h, d)])]));
   const made = (await nt.storage.get(MADE)) as Made | undefined;
   if (made && (made.day > now || (made.day === now && made.of === of))) return;
   if (!made && !state.habits.length) return;

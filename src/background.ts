@@ -2,12 +2,14 @@
 // agents what the page does.
 import type { FolderColor, FolderIcon } from "@nexttodo/plugin";
 import {
+  type Fields,
   type Habit,
   MOST,
   MOST_REMINDERS,
   NEW_ICON,
   type Per,
   change,
+  chosenDays,
   count,
   day,
   inWeek,
@@ -60,18 +62,33 @@ function date(given: unknown) {
   return given as string;
 }
 
-/** How often an agent asks for, checked against what a habit can be. */
-function target(times: unknown, per: unknown, habit?: Habit) {
-  const to = { times: times as number, per: (per as Per | undefined) ?? habit?.per ?? "week" };
-  if (to.times > MOST[to.per]) throw new Error(say().tooMany(to.per));
-  return to;
+/** The days of the week as agents name them, Monday first. */
+const WEEK = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+
+/** How often an agent asks for, checked against what a habit can be: what it doesn't give as it is, of a habit that stays one of each day. */
+function target(args: Record<string, unknown>, habit?: Habit): Pick<Fields, "times" | "per" | "days" | "legal"> {
+  const [times, per] = [args.times as number, (args.per as Per | undefined) ?? habit?.per ?? "week"];
+  if (times > MOST[per]) throw new Error(say().tooMany(per));
+  if (per === "week") {
+    if (args.days || args.by_days_off) throw new Error(say().daysOfWeek);
+    return { times, per, days: undefined, legal: undefined };
+  }
+  const days = args.days === undefined ? habit?.days : args.days === null ? undefined : chosenDays((args.days as string[]).map((d) => WEEK.indexOf(d) + 1));
+  const legal = args.by_days_off === undefined ? habit?.legal : args.by_days_off || undefined;
+  return { times, per, days, legal: days && (legal as true | undefined) };
 }
+
+/** That as agents have it. */
+const asked = ({ times, per, days, legal }: Pick<Fields, "times" | "per" | "days" | "legal">) => ({
+  times,
+  per,
+  ...(per === "day" && { days: days?.map((d) => WEEK[d - 1]) ?? null, by_days_off: !!legal }),
+});
 
 const show = async (habit: Habit, since: string) => ({
   id: habit.id,
   name: habit.name,
-  times: habit.times,
-  per: habit.per,
+  ...asked(habit),
   reminder: habit.at ?? null,
   icon: habit.icon ?? null,
   color: habit.color ?? null,
@@ -91,10 +108,10 @@ nt.actions.handle("habits", async ({ since }) => {
 nt.actions.handle("add_habit", async (args) => {
   moved();
   const name = title(args.name as string);
-  const { times, per } = target(args.times, args.per);
+  const often = target(args);
   await read();
   if (named(name).length) throw new Error(say().exists(name));
-  return { id: await saveHabit(undefined, { name, times, per, ...look({ icon: NEW_ICON, ...args }) }) };
+  return { id: await saveHabit(undefined, { name, ...often, ...look({ icon: NEW_ICON, ...args }) }) };
 });
 
 /** The icon and colour an agent gives, those given, none for `null`: as folders have them, which the schema lets
@@ -129,9 +146,9 @@ nt.actions.handle("uncheck", async (args) => {
 
 nt.actions.handle("set_target", async (args) => {
   const habit = await find(args.habit as string);
-  const to = target(args.times, args.per, habit);
+  const to = target(args, habit);
   await change(habit, to);
-  return { habit: habit.id, ...to };
+  return { habit: habit.id, ...asked(to) };
 });
 
 nt.actions.handle("set_note", async (args) => {

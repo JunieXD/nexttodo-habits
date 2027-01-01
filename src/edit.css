@@ -37,6 +37,64 @@ body {
   min-width: 72px;
 }
 
+/* Which days of the week: seven in a row, sharing the card's width. */
+#days-row {
+  padding: 4px var(--nt-space) 12px;
+}
+
+.which {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+  color: var(--nt-text);
+}
+
+.which small {
+  font-size: 13px;
+  color: var(--nt-text-variant);
+}
+
+#days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+#days button {
+  min-height: 44px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: none;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--nt-text-variant);
+}
+
+#days button span {
+  width: min(100%, 36px);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--nt-press);
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+}
+
+#days [aria-pressed="true"] span {
+  color: var(--nt-on-primary);
+  background: var(--nt-primary);
+}
+
+[hidden] {
+  display: none !important;
+}
+
 .actions {
   display: flex;
   align-items: center;

@@ -3,11 +3,15 @@ import type { Completion, Due, FolderColor, FolderIcon, PluginOp, Task } from "@
 /** How often a habit is to be done: on `times` days a week, or `times` times a day. */
 export type Per = "week" | "day";
 
+/** Which days a habit of each day is for: `days` of the week, Monday 1 to Sunday 7, where not all of them; by the official days off
+ * where `legal`, as NextTodo's repeats go by them. */
+export type Days = { days?: number[]; legal?: true };
+
 /** A habit is a task in the plugin's hidden folder, repeating every day and done once for each check-in: met in a
  * week checked in on `times` days of it, or met on a day checked in `times` times in it. `at` is when to be reminded,
- * `HH:MM`, on this device's clock. `icon` and `color` are as folders have them. `key` keeps its notes. `since` is the
+ * `HH:MM`, on this device's clock; on the days it is for. `icon` and `color` are as folders have them. `key` keeps its notes. `since` is the
  * first day it counts on: the day it was made, or of its first check-in, made up or moved from version 1. */
-export type Habit = {
+export type Habit = Days & {
   id: string;
   name: string;
   times: number;
@@ -23,19 +27,19 @@ export type Habit = {
 };
 
 /** What a habit is made with or changed to, all of it, in the page's form. */
-export type Fields = Pick<Habit, "name" | "times" | "per" | "at" | "icon" | "color">;
+export type Fields = Pick<Habit, "name" | "times" | "per" | "days" | "legal" | "at" | "icon" | "color">;
 
 /** What a habit's task keeps in its description, the plugin's own in a hidden folder: made, changed, synced, undone
  * and imported along with it, and kept as it is when the plugin is rolled back. `per` is there for a habit of each
  * day alone, as version 2 started out weekly; `from` is the habit of version 1 it was moved from. `key` is the ID the
  * habit was made with, which its notes are kept under: an import gives the task a new ID and keeps the description. */
-type About = { times: number; per?: "day"; at?: string; icon?: FolderIcon; color?: FolderColor; from?: string; key: string };
+type About = Days & { times: number; per?: "day"; at?: string; icon?: FolderIcon; color?: FolderColor; from?: string; key: string };
 const about = (t: Task) => JSON.parse(t.description) as About;
-type Described = Pick<Habit, "times" | "per" | "at" | "icon" | "color" | "from" | "key">;
-const describe = ({ times, per, at, icon, color, from, key }: Described): string =>
+type Described = Pick<Habit, "times" | "per" | "days" | "legal" | "at" | "icon" | "color" | "from" | "key">;
+const describe = ({ times, per, days, legal, at, icon, color, from, key }: Described): string =>
   JSON.stringify({
     times,
-    ...(per === "day" && { per }),
+    ...(per === "day" && { per, ...(days && { days, ...(legal && { legal }) }) }),
     ...(at && { at }),
     ...(icon && { icon }),
     ...(color && { color }),
@@ -52,6 +56,16 @@ export const MOST: Record<Per, number> = { week: 7, day: 10 };
 export const MOST_REMINDERS = 20;
 
 const DAILY: NonNullable<Due["repeat"]> = { every: 1, unit: "day", from: "due" };
+
+export const WEEKDAYS = [1, 2, 3, 4, 5];
+export const WEEKEND = [6, 7];
+/** What goes for `days` of the week: all of them, Monday to Friday, the weekend, or some others. */
+function pickOf(days: number[] | undefined, said: { all: string; weekdays: string; weekend: string; some(days: number[]): string }) {
+  const are = (some: number[]) => String(days) === String(some);
+  return !days ? said.all : are(WEEKDAYS) ? said.weekdays : are(WEEKEND) ? said.weekend : said.some(days);
+}
+/** `days` of the week as a habit keeps them, in order: none for all of them. */
+export const chosenDays = (days: number[]) => (days.length === 7 ? undefined : [...days].sort((a, b) => a - b));
 
 const TEXT = {
   zh: {
@@ -74,7 +88,21 @@ const TEXT = {
     namePlaceholder: "如“跑步”",
     often: "目标",
     look: "图标和颜色",
-    target: ({ times, per }: { times: number; per: Per }) => (per === "week" ? `每周 ${times} 天` : `每天 ${times} 次`),
+    target: ({ times, per, ...days }: Days & { times: number; per: Per }) =>
+      per === "week" ? `每周 ${times} 天` : `${TEXT.zh.daysNamed(days)}${days.days ? "每天" : ""} ${times} 次`,
+    which: "哪几天",
+    daysNamed: ({ days, legal }: Days): string =>
+      pickOf(days, {
+        all: "每天",
+        weekdays: legal ? "法定工作日" : "周一至周五",
+        weekend: legal ? "休息日" : "周末",
+        some: (days) => `周${days.map((d) => TEXT.zh.days[d - 1]).join("、")}${legal ? "（按调休）" : ""}`,
+      }),
+    weekday: ["周一", "周二", "周三", "周四", "周五", "周六", "周日"],
+    legal: "按调休",
+    legalSub: "放假的日子当周末，补班的日子当工作日",
+    notToday: "今天无须打卡",
+    notThen: "无须打卡",
     lead: "每",
     perName: { week: "周", day: "天" } as Record<Per, string>,
     unit: (per: Per, _times: number) => (per === "week" ? "天" : "次"),
@@ -126,6 +154,7 @@ const TEXT = {
     noHabit: (name: string) => `没有习惯“${name}”，habits 动作列出所有习惯`,
     afterToday: (date: string, today: string) => `${date} 晚于今天（${today}）`,
     tooMany: (per: Per) => (per === "week" ? "每周最多 7 天" : "每天最多 10 次"),
+    daysOfWeek: "days 只用于每天的习惯（per 为 day）；按周的习惯用 times 设每周几天",
     exists: (name: string) => `已有习惯“${name}”`,
     twice: (name: string) => `有不止一个习惯叫“${name}”，请用 habits 动作列出的 ID`,
     moving: "正在搬入旧版的习惯，请稍后再试",
@@ -151,8 +180,25 @@ const TEXT = {
     namePlaceholder: "Such as “Run”",
     often: "Goal",
     look: "Icon and color",
-    target: ({ times, per }: { times: number; per: Per }) =>
-      per === "week" ? (times === 1 ? "1 day a week" : `${times} days a week`) : times === 1 ? "Once a day" : `${times} times a day`,
+    target: ({ times, per, ...days }: Days & { times: number; per: Per }) =>
+      per === "week"
+        ? times === 1
+          ? "1 day a week"
+          : `${times} days a week`
+        : `${times === 1 ? "Once a day" : `${times} times a day`}${days.days ? ` on ${TEXT.en.daysNamed(days)}` : ""}`,
+    which: "On",
+    daysNamed: ({ days, legal }: Days): string =>
+      pickOf(days, {
+        all: "every day",
+        weekdays: legal ? "official workdays" : "weekdays",
+        weekend: legal ? "days off" : "weekends",
+        some: (days) => `${days.map((d) => TEXT.en.weekday[d - 1]).join(", ")}${legal ? " (by official days off)" : ""}`,
+      }),
+    weekday: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+    legal: "By official days off",
+    legalSub: "Days off count as weekend days, weekend workdays as weekdays",
+    notToday: "Not today",
+    notThen: "not a day it is for",
     lead: "",
     perName: { week: "week", day: "day" } as Record<Per, string>,
     unit: (per: Per, times: number) => `${per === "week" ? "day" : "time"}${times === 1 ? "" : "s"} a`,
@@ -206,6 +252,7 @@ const TEXT = {
     noHabit: (name: string) => `No habit “${name}”; the habits action lists them`,
     afterToday: (date: string, today: string) => `${date} is after today, ${today}`,
     tooMany: (per: Per) => (per === "week" ? "At most 7 days a week" : "At most 10 times a day"),
+    daysOfWeek: "days is for a habit of each day (per: day); for a weekly one, times says on how many days",
     exists: (name: string) => `There is a habit “${name}” already`,
     twice: (name: string) => `More than one habit is called “${name}”; give its ID from the habits action`,
     moving: "Moving the habits of the old version in; try again in a moment",
@@ -230,6 +277,31 @@ export const state = {
   habits: [] as Habit[],
 };
 
+/** The official days off and the weekend days worked for them, by day, in the region the settings name, as of the last reading. */
+let official = new Map<string, "off" | "work" | undefined>();
+/** How many days from today on are looked up, past the longest run of days off to the next day a reminder may be for; and as many before a
+ * habit's first day, in the month it is first shown with. */
+const AHEAD = 31;
+
+/** Those of the days of `habits` they were not met on, which alone it matters for: each time anew, as the region may have been changed. */
+async function lookUp(habits: Habit[]) {
+  const end = day(plus(new Date(), AHEAD));
+  const unmet = new Set<string>();
+  for (const h of habits) {
+    for (let date = plus(new Date(`${h.since}T12:00`), -AHEAD); day(date) <= end; date = plus(date, 1)) if (!met(h, day(date))) unmet.add(day(date));
+  }
+  return new Map(await Promise.all([...unmet].map(async (d) => [d, (await nt.dates.day(d)).holiday] as const)));
+}
+
+/** Whether `habit` is for `date`. By the official days off, as NextTodo's repeats: one is a weekend day, for a habit of both; a weekend day
+ * worked is a weekday, for one of all five, as none says which of them it makes up for. */
+export function isFor({ days, legal }: Habit, date: string) {
+  if (!days) return true;
+  const has = (some: number[]) => some.every((d) => days.includes(d));
+  const is = legal && official.get(date);
+  return is === "off" ? has(WEEKEND) : is === "work" ? has(WEEKDAYS) : has([new Date(`${date}T12:00`).getDay() || 7]);
+}
+
 /** How many times `habit` was checked in on `date`. */
 export const count = (habit: Habit, date: string) => habit.counts.get(date) ?? 0;
 /** How many check-ins make a day of `habit` done. */
@@ -242,10 +314,13 @@ export const inWeek = (habit: Habit, start: Date) => week(start).filter((d) => m
  * weekly one. */
 export const progress = (habit: Habit, on = new Date()) => (habit.per === "day" ? count(habit, day(on)) : inWeek(habit, monday(on)));
 
-/** The days in a row up to today `habit` was met, today counted once it is. */
+/** The days in a row up to today `habit` was met, today counted once it is; those it isn't for come between. */
 export function daysInARow(habit: Habit) {
   let n = 0;
-  for (let date = met(habit, day(new Date())) ? new Date() : plus(new Date(), -1); met(habit, day(date)); date = plus(date, -1)) n++;
+  for (let date = met(habit, day(new Date())) ? new Date() : plus(new Date(), -1); day(date) >= habit.since; date = plus(date, -1)) {
+    if (met(habit, day(date))) n++;
+    else if (isFor(habit, day(date))) break;
+  }
   return n;
 }
 
@@ -258,29 +333,34 @@ export function streak(habit: Habit) {
   return n;
 }
 
-/** Whether `habit` is met in the week starting `start`: on enough days of it, or, of each day, on each of its days it
+/** Whether `habit` is met in the week starting `start`: on enough days of it, or, of each day, on each of its days it is for and
  * counts on up to today. */
 export function weekMet(habit: Habit, start: Date) {
   if (habit.per === "week") return inWeek(habit, start) >= habit.times;
   const today = day(new Date());
-  return week(start).every((d) => d < habit.since || d > today || met(habit, d));
+  return week(start).every((d) => d < habit.since || d > today || met(habit, d) || !isFor(habit, d));
 }
+
+/** Whether the week starting `start` has a day for `habit`, since the first one it counts on. */
+export const inWeekOf = (habit: Habit, start: Date) => week(start).some((d) => d >= habit.since && (isFor(habit, d) || met(habit, d)));
 
 /** Whether `habit` was done today: met, or, of a weekly one, checked in. */
 export const doneToday = (habit: Habit) => met(habit, day(new Date()));
 
-/** Whether today is one of the days `habit` is to be done on, or was: not of a weekly one met this week on other days. */
-export const dueToday = (habit: Habit) => habit.per === "day" || doneToday(habit) || !weekMet(habit, monday(new Date()));
+/** Whether today is one of the days `habit` is to be done on, or it was begun: not of a weekly one met this week on other days, nor of one
+ * not for today. */
+export const dueToday = (habit: Habit) =>
+  count(habit, day(new Date())) > 0 || (habit.per === "day" ? isFor(habit, day(new Date())) : !weekMet(habit, monday(new Date())));
 
 /** On how many days `habit` was met, all told. */
 export const daysMet = (habit: Habit) => [...habit.counts.keys()].filter((d) => met(habit, d)).length;
 
-/** Of the days of `month`, its first at noon, `habit` counts on up to today: how many there are, and on how many it was
- * met. */
+/** Of the days of `month`, its first at noon, `habit` is for and counts on up to today: how many there are, with those it was met on
+ * besides, and on how many it was met. */
 export function monthMet(habit: Habit, month: Date) {
   const today = day(new Date());
   const length = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
-  const days = Array.from({ length }, (_, i) => day(plus(month, i))).filter((d) => d >= habit.since && d <= today);
+  const days = Array.from({ length }, (_, i) => day(plus(month, i))).filter((d) => d >= habit.since && d <= today && (isFor(habit, d) || met(habit, d)));
   return { days: days.length, met: days.filter((d) => met(habit, d)).length };
 }
 
@@ -293,24 +373,35 @@ export function glyph(look: Pick<Habit, "icon" | "color">, size: number) {
   return g;
 }
 
-export async function read() {
+let reading: Promise<unknown> = Promise.resolve();
+
+/** Reads the habits as they are, one reading after another: an earlier one still looking up its days doesn't put what was before over
+ * what a later one read. */
+export function read() {
+  const done = reading.then(readNow);
+  reading = done.catch(() => undefined);
+  return done;
+}
+
+async function readNow() {
   const { folders, tasks, completions } = await nt.data();
   // One, unless an import brought in another.
   const mine = folders.filter((f) => f.plugin?.id === nt.context.plugin).map((f) => f.id);
-  state.folder = mine[0];
-  state.habits = tasks
+  const habits: Habit[] = tasks
     .filter((t) => t.folder_id && mine.includes(t.folder_id))
     // Made at the same time (moved from version 1 at once, or synced through a drive together): in the order the
     // server numbered them, those not numbered yet after, in the order of one change.
     .sort((a, b) => a.created_at - b.created_at || (a.number || Infinity) - (b.number || Infinity) || (a.sort_key < b.sort_key ? -1 : 1))
     .map((t) => {
-      const { times, per = "week", at, icon, color, from, key } = about(t);
+      const { times, per = "week", days, legal, at, icon, color, from, key } = about(t);
       const records = completions.filter((c) => c.task_id === t.id);
       const counts = new Map<string, number>();
       for (const c of records) if (!c.deleted) counts.set(c.done, (counts.get(c.done) ?? 0) + 1);
       const since = [...counts.keys(), day(new Date(t.created_at))].sort()[0];
-      return { id: t.id, name: t.title, times, per, at, icon, color, from, key, since, records, counts };
+      return { id: t.id, name: t.title, times, per, days, legal, at, icon, color, from, key, since, records, counts };
     });
+  official = await lookUp(habits.filter((h) => h.legal));
+  [state.folder, state.habits] = [mine[0], habits];
 }
 
 /** A name as NextTodo takes a title: no control characters, a tab a space, no blanks around. */
@@ -382,7 +473,7 @@ export async function saveHabit(habit: Habit | undefined, { name, ...about }: Fi
 }
 
 /** Changes what `habit` keeps in its description. */
-export function change(habit: Habit, to: Partial<Pick<Habit, "times" | "per" | "at" | "icon" | "color">>) {
+export function change(habit: Habit, to: Partial<Omit<Fields, "name">>) {
   const description = describe({ ...habit, ...to });
   return description === describe(habit) ? Promise.resolve() : nt.apply([{ op: "task.update", id: habit.id, description }]);
 }
@@ -458,15 +549,15 @@ export async function setUp() {
 }
 
 /** When `habit` is next to remind of itself, in milliseconds since 1970, none without a time: today at its time when
- * that is still to come and it is not met yet, else the next day; a weekly habit met this week waits for Monday. */
+ * that is still to come and it is not met yet, else the next day it is for; a weekly habit met this week waits for Monday. */
 export function nextReminder(habit: Habit, now = new Date()): number | undefined {
   if (!habit.at) return undefined;
   const [h, m] = habit.at.split(":").map(Number);
   const at = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, m).getTime();
-  const weekMet = (d: Date) => habit.per === "week" && inWeek(habit, monday(d)) >= habit.times;
-  if (at(now) > now.getTime() && !met(habit, day(now)) && !weekMet(now)) return at(now);
-  const tomorrow = plus(now, 1);
-  return at(weekMet(now) && monday(tomorrow).getTime() === monday(now).getTime() ? plus(monday(now), 7) : tomorrow);
+  const weekMet = habit.per === "week" && inWeek(habit, monday(now)) >= habit.times;
+  const from = weekMet ? plus(monday(now), 7) : at(now) > now.getTime() && !met(habit, day(now)) ? now : plus(now, 1);
+  const next = Array.from({ length: AHEAD }, (_, i) => plus(from, i)).find((d) => isFor(habit, day(d)));
+  return next && at(next);
 }
 
 /** Draws again at midnight: today and the week move on with no data changing. */

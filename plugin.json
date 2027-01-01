@@ -1,8 +1,8 @@
 {
   "name": { "zh": "习惯打卡", "en": "Habits" },
-  "description": { "zh": "为习惯设定每周或每天几次，打卡、写备注、按时提醒，查看完成情况", "en": "Set how many times a week or a day each habit is, check in, add notes, get reminders and see how it is going" },
+  "description": { "zh": "为习惯设定每周几天、每天或每个工作日几次，打卡、写备注、按时提醒，查看完成情况", "en": "Set how many times a week, a day or a workday each habit is, check in, add notes, get reminders and see how it is going" },
   "author": { "name": "NextTodo" },
-  "version": "2.3.0",
+  "version": "2.4.0",
   "api": "1.5",
   "categories": ["habit"],
   "icon": "icon.svg",
@@ -16,15 +16,15 @@
   "cards": { "css": "cards.css" },
   "agent": {
     "about": {
-      "zh": "习惯是每周要做几天、或每天要做几次的事，如每周跑步 3 天、每天喝水 8 次。做了就打卡：每周的习惯一天打卡一次，一周打卡的天数够了就是这周达标；每天的习惯一天可以打卡几次，次数够了就是这天达标。每天可以写一条备注，没打卡的日子也可以，比如没做的原因。",
-      "en": "A habit is something to do on a number of days a week, or a number of times a day, such as running on 3 days a week or drinking water 8 times a day. It is checked in when done: a weekly habit once on a day, met in a week once checked in on enough days of it; a daily habit several times a day, met on a day once checked in enough times. Each day can have a note, a day not checked in too, such as why it was missed."
+      "zh": "习惯是每周要做几天、或每天要做几次的事，如每周跑步 3 天、每天喝水 8 次；每天的也可以只在一周的某几天、或只在法定工作日，如工作日每天写日报。做了就打卡：每周的习惯一天打卡一次，一周打卡的天数够了就是这周达标；每天的习惯一天可以打卡几次，次数够了就是这天达标。每天可以写一条备注，没打卡的日子也可以，比如没做的原因。",
+      "en": "A habit is something to do on a number of days a week, or a number of times a day, such as running on 3 days a week or drinking water 8 times a day; a daily one may be for some days of the week or the official workdays only. It is checked in when done: a weekly habit once on a day, met in a week once checked in on enough days; a daily one met on a day once checked in enough times. Each day can have a note, a day not checked in too, such as why it was missed."
     },
     "actions": [
       {
         "id": "habits",
         "description": {
-          "zh": "列出所有习惯：ID、名字、次数（times）和每周还是每天（per）、提醒时间、图标和颜色、今天打卡几次、本周达标几天、连续达标几周或几天，以及从 since 那天起每天打卡的次数和备注",
-          "en": "Lists every habit: its ID, name, how many times (times) a week or a day (per), reminder time, icon and color, check-ins today, days met this week, weeks or days met in a row, and the check-ins and notes of each day since `since`"
+          "zh": "列出所有习惯：ID、名字、次数（times）、每周还是每天（per）和哪几天（days、by_days_off）、提醒时间、图标和颜色、今天打卡几次、本周达标几天、连续达标几周或几天，以及从 since 那天起每天打卡的次数和备注",
+          "en": "Lists every habit: its ID, name, how many times (times) a week or a day (per) and on which days (days, by_days_off), reminder time, icon and color, check-ins today, days met this week, weeks or days met in a row, and the check-ins and notes of each day since `since`"
         },
         "params": {
           "type": "object",
@@ -44,6 +44,8 @@
             "name": { "type": "string", "minLength": 1, "maxLength": 40 },
             "times": { "type": "integer", "minimum": 1, "maximum": 10, "description": "Days a week (at most 7), or times a day (at most 10)" },
             "per": { "type": "string", "enum": ["week", "day"], "description": "week when not given" },
+            "days": { "type": ["array", "null"], "items": { "type": "string", "enum": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] }, "minItems": 1, "uniqueItems": true, "description": "With per day, the days of the week it is for; every day when null or not given" },
+            "by_days_off": { "type": "boolean", "description": "With days: go by the official days off of the region in the settings, a day off counting as a weekend day and a weekend day worked as a weekday: with mon to fri, the official workdays" },
             "icon": { "type": ["string", "null"], "enum": ["briefcase", "graduation-cap", "book", "pen", "file", "laptop", "code", "flask", "calculator", "lightbulb", "target", "house", "cart", "utensils", "coffee", "shirt", "baby", "paw", "heart", "gift", "dumbbell", "bike", "heart-pulse", "pill", "wallet", "piggy-bank", "plane", "car", "map-pin", "music", "camera", "palette", "gamepad", "star", "flag", "rocket", "trophy", "wrench", "leaf", "users", null], "description": "As folders have them; target when not given, the folders' default when null" },
             "color": { "type": ["string", "null"], "pattern": "^(red|orange|amber|yellow|lime|green|teal|cyan|blue|indigo|purple|pink|brown|gray|#[0-9a-fA-F]{6})$", "description": "A folder color's name, or #rrggbb; the default color when null or not given" }
           },
@@ -79,13 +81,15 @@
       },
       {
         "id": "set_target",
-        "description": { "zh": "修改习惯的次数，以及每周还是每天", "en": "Changes how many times a habit is to be done, and whether a week or a day" },
+        "description": { "zh": "修改习惯的次数，每周还是每天，以及每天的是哪几天", "en": "Changes how many times a habit is to be done, whether a week or a day, and on which days one of each day is" },
         "params": {
           "type": "object",
           "properties": {
             "habit": { "type": "string", "description": "The habit's ID or name" },
             "times": { "type": "integer", "minimum": 1, "maximum": 10, "description": "Days a week (at most 7), or times a day (at most 10)" },
-            "per": { "type": "string", "enum": ["week", "day"], "description": "As it is when not given" }
+            "per": { "type": "string", "enum": ["week", "day"], "description": "As it is when not given" },
+            "days": { "type": ["array", "null"], "items": { "type": "string", "enum": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] }, "minItems": 1, "uniqueItems": true, "description": "With per day, the days of the week it is for; every day when null; as they are when not given" },
+            "by_days_off": { "type": "boolean", "description": "With days: go by the official days off of the region in the settings, a day off counting as a weekend day and a weekend day worked as a weekday: with mon to fri, the official workdays; as it is when not given" }
           },
           "required": ["habit", "times"],
           "additionalProperties": false

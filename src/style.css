@@ -602,6 +602,22 @@ nt-icon {
   opacity: 0.35;
 }
 
+/* A day the habit isn't for: nothing to fill, a point in its place; a tap still checks in. */
+.dot.rest .track {
+  display: none;
+}
+
+.cells .dot.rest::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--nt-outline) 60%, transparent);
+}
+
 /* Met just now. */
 .dot.pop {
   animation: pop 0.4s var(--ease);
@@ -719,6 +735,10 @@ nt-icon {
 .calendar .dot.today {
   color: var(--nt-primary);
   font-weight: 700;
+}
+
+.calendar .dot.rest:not(.today) {
+  color: color-mix(in srgb, var(--nt-text) 45%, transparent);
 }
 
 .calendar .dot.on {

@@ -1,7 +1,7 @@
 // At the top of 接下来: the habits still to do today or this week, or checked in on today, to check in on today with a
 // tap.
 import "./panel.css";
-import { count, day, drawAtMidnight, glyph, goal, inWeek, met, monday, progress, read, say, state, tap } from "./habits";
+import { count, day, drawAtMidnight, glyph, goal, inWeek, isFor, met, monday, progress, read, say, state, tap } from "./habits";
 import { putCardsSoon } from "./cards";
 
 const box = document.querySelector<HTMLElement>("#today")!;
@@ -15,7 +15,7 @@ function draw() {
   drawAtMidnight(draw);
   const today = day(new Date());
   const start = monday(new Date());
-  const shown = state.habits.filter((h) => count(h, today) > 0 || (h.per === "day" ? !met(h, today) : inWeek(h, start) < h.times));
+  const shown = state.habits.filter((h) => count(h, today) > 0 || (h.per === "day" ? isFor(h, today) && !met(h, today) : inWeek(h, start) < h.times));
   box.hidden = !shown.length;
   label.textContent = say().today;
   const buttons = shown.map((habit) => {
