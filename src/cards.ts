@@ -1,7 +1,7 @@
 // The cards for the widgets, the computer's panel and other plugins' pages: today's habits, to check in with, and the week's
 // check-ins.
 import type { Card } from "@nexttodo/plugin";
-import { type Habit, count, day, doneToday, dueToday, goal, inWeek, inWeekOf, isFor, met, monday, progress, read, recount, say, state, streak, week, weekMet } from "./habits";
+import { type Habit, count, day, doneToday, dueToday, goal, inWeek, inWeekOf, isFor, met, monday, plus, progress, read, recount, say, state, streak, week, weekMet } from "./habits";
 
 /** How many habits today's card has a button for, and the week's a row: as many as a widget has room for, and well within a
  * card's 4 KB. */
@@ -86,7 +86,7 @@ function thisWeek(): Card {
 }
 
 /** What the cards were last made of, for every device to see that there is nothing to write: the cards themselves may be in
- * another device's language. `day` is the day they are of: one behind, in another time zone, leaves them. */
+ * another device's language. `day` is the day they are of: one a day behind, in another time zone, leaves them. */
 const MADE = "cards";
 type Made = { day: string; of: string };
 
@@ -96,7 +96,9 @@ async function put() {
   const dates = week(monday(new Date()));
   const of = JSON.stringify(state.habits.map((h) => [h.id, h.name, h.times, h.per, h.since, dueToday(h), streak(h), ...dates.map((d) => [count(h, d), isFor(h, d)])]));
   const made = (await nt.storage.get(MADE)) as Made | undefined;
-  if (made && (made.day > now || (made.day === now && made.of === of))) return;
+  // Further ahead, they are of a clock set wrong, and would stay as they are till then.
+  const ahead = made && made.day > now && made.day <= day(plus(new Date(), 1));
+  if (ahead || (made?.day === now && made.of === of)) return;
   if (!made && !state.habits.length) return;
   await nt.cards.set(state.habits.length ? { today: today(), week: thisWeek() } : { today: null, week: null });
   await nt.storage.set(MADE, { day: now, of } satisfies Made);
